@@ -1,22 +1,23 @@
 # `git-tuit` Stepped Implementation Plan
 
-**Goal:** fix what the STEP 1A audit found in this gitui fork (`AUDIT_REPORT.md`, 73 findings), in phases: Linux-only CI and supply chain, a green lint/test gate, security hardening, crash and data-loss fixes, usability, then the Nebulous/Orrery amber CRT theme. Keep the `gitui` binary name and `~/.config/gitui/` compatibility throughout.
+**Goal:** make this `gitui` fork reliable on Linux CI/CD first, resolve all remaining application and supply-chain security findings, finish Linux usability and full Nebulous/Orrery amber CRT styling with role-based customizability, and then expand CI/CD and release support to macOS (`aarch64` + `x86_64`) and Windows (`x86_64-pc-windows-msvc`) once the Linux app is signed off. Keep the `gitui` binary name and `~/.config/gitui/` compatibility throughout.
 
 **Audit reference:** [`AUDIT_REPORT.md`](AUDIT_REPORT.md). Every finding (`P0-01` … `P3-08`) has a pending neb item; `.phased/finding-items.json` maps finding ID → neb ID.
 
 ## Locked Decisions
 
-- **CI scope:** Linux-only (`ubuntu-latest`): `stable` + MSRV `1.88`, `x86_64-unknown-linux-musl`, `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `tombi format --check`, `cargo deny check`. Upstream-only workflows (`nightly.yml`, `brew.yml`) and non-Linux jobs are removed.
+- **Platform & CI staging:** Linux-first (`ubuntu-latest`: `stable` + MSRV `1.88`, `x86_64-unknown-linux-musl`, `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `tombi format --check` excluding `.tracker/**` and `.orrery/**`, `cargo deny check`) until Linux security, usability, and full theming are signed off; then add macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) CI and release builds in the final phase. Upstream-only workflows (`nightly.yml`, `brew.yml`, `FUNDING.yml`, `stale.yml`) stay removed.
 - **`chrono` advisory (`RUSTSEC-2026-0543`):** migrate the `chrono` usage sites to `jiff` (`0.2.32`, already in `Cargo.lock`). No `deny.toml` ignore.
-- **No new advisory ignores.** If an advisory can't be fixed by an update inside a step's scope, the step reports `Blocked`. One reviewed exception (Phase 2 review, BUG-0060): heapless 0.8.0 RUSTSEC-2026-0574..0582, compiled via faster-hex but unreachable because gix-hash enables faster-hex `std`.
-- **Compatibility:** keep crate/binary name `gitui`, `~/.config/gitui/` configuration, keybindings and `theme.ron` override compatibility.
-- **Styling tokens (from the Nebulous and Orrery TUIs), for Phase 7:**
+- **Security & zero advisory ignores (supersedes Phase 4 git-parity exemption and BUG-0060 exception):** unpark and fix all remaining `P1`/`P2` audit security items (`BUG-0020`, `BUG-0021`, `BUG-0023`, `BUG-0025` + `FEAT-0001`, `BUG-0026`, `BUG-0030`, `BUG-0035`) AND eliminate all remaining `deny.toml` advisory ignores (`RUSTSEC-2025-0141` `bincode` via `syntect`, `RUSTSEC-2026-0574..0582` `heapless` via `faster-hex`), upgrading or replacing dependencies as needed so `[advisories].ignore` is empty.
+- **Compatibility:** keep crate/binary name `gitui`, `~/.config/gitui/` configuration, keybindings and `theme.ron` override compatibility (without rewriting `theme.ron` on disk).
+- **Styling & customizability (from the Nebulous and Orrery TUIs):**
   - 7-color P3 phosphor amber-on-black base: `BG_BLACK` (`#000000`), `PANEL_BG` (`#0C0800`), `AMBER_PRIMARY` (`#FFB000`), `AMBER_BRIGHT` (`#FFD866`), `AMBER_DIM` (`#996300`), `AMBER_DARK` (`#5C3A00`), `AMBER_ALERT` (`#FF5500`).
   - **BorderType:** `BorderType::Plain` (`Borders::ALL`, `┌─┐│└─┘`) with padded `" {title} "` titles.
   - **Diff/status accents:** warm phosphor-green additions (`#7FD962`) + `AMBER_ALERT` (`#FF5500`) deletions.
-  - **Canvas background:** full-frame `BG_BLACK` (`#000000`).
+  - **Canvas background:** full-frame `BG_BLACK` (`#000000`), with `PANEL_BG` (`#0C0800`) repainted across modal popups and zero `Color::Reset` holes.
   - **Selection background:** lifted dark amber (`#2A1A00` / `Color::Rgb(42, 26, 0)`).
-- **Formatting rules:** `rustfmt.toml` (`max_width = 70`, `hard_tabs = true`, `newline_style = "Unix"`), `.clippy.toml` (`msrv = "1.88.0"`), `tombi.toml` (`line-width = 220`).
+  - **Customizability:** single lenient `theme.ron` parser accepting mixed `Some(x)`/bare values and semantic role keys (with explicit per-field keys winning); never rewrite `theme.ron` (`save_patch` dropped) and show no UI nag banner for base-less files.
+- **Formatting rules:** `rustfmt.toml` (`max_width = 70`, `hard_tabs = true`, `newline_style = "Unix"`), `.clippy.toml` (`msrv = "1.88.0"`), `tombi.toml` (`line-width = 220`, excluding `.tracker/**` and `.orrery/**`).
 
 ---
 
@@ -293,31 +294,47 @@ mkdir -p docs/baseline && cargo clippy --workspace --all-targets --keep-going --
 
 ### Future phases
 
-Outlines only (goal + step titles). Full step blocks are written at the phase review before each phase starts.
+Outlines only (goal + step titles). Full step blocks are written in a fresh `phase-plan` session before each phase starts.
 
-**Direction decisions (user, 2026-11-24, after the Phase 15 review):**
-- **D31 Order:** 16 stable gate + visible hint (routine), 17 theme parser redesign (risky), 18 chrome migrations, 19 snapshots + docs.
+**Prior direction decisions (2026-11-24; D32 and D33 retained, D31 and D34 superseded below):**
 - **D32 Parser:** one theme parser. Each field may be written `Some(x)` or bare `x`, mixed freely in one file (BUG-0101). New role keys each drive a group of fields; the existing per-field keys still load and win over a role.
 - **D33 No rewrite:** git-tuit never writes `theme.ron`. The old-format conversion (`save_patch`) is dropped; old-format files load as written.
-- **D34 Hint:** the "no base" hint (TASK-0140 visible half) shows as a dim command bar line, not only in the log.
 
-- **Phase 16 — Stable gate and a visible base hint (routine).** Goal: the base gate stops failing at random, and a user whose `theme.ron` has no base sees how to get amber without `--logging`.
-  - Done when: `t7j_focus_leaves_only_loaded_empty_diff` passes on every run without retries (BUG-0076); a base-less theme file shows a dim command bar hint naming `base: Some("amber")`; a file with a base, or no file, shows none (TASK-0140 closes).
-  - Steps: The Empty-Diff Focus Test Waits for Its Diff · The Base-Less Hint Shows in the Command Bar
-- **Phase 17 — One theme parser with role keys (risky).** Goal: every `theme.ron` that loads today still loads to the same colors, mixed `Some`/bare files load per field, and a short role list can theme the whole UI.
-  - Done when: one parser reads patch, old-format and mixed files (BUG-0101); upstream gitui `theme.ron` files load unchanged; role keys fill their fields and an explicit per-field key beats its role; no load path writes the file (D33); THEMES.md documents roles and the field each one drives.
-  - Steps: The Loader Reads Every Field Form · Old-Format Files Load Without a Rewrite · Role Keys Fill Their Fields · THEMES.md Lists the Roles
-  - Dropped behavior: the in-place conversion of old-format files to the patch format.
-- **Phase 18 — Amber CRT chrome.** Goal: every pane, popup and bar draws through the theme helpers and roles, with no `Reset` holes in the amber canvas.
-  - Done when: the command bar uses `commandbar_key`/`commandbar_splitter` and lays out on narrow terminals (P3-05, P2-24, FEAT-0005, BUG-0058); panes use the shared blocks with `section_header`/`info_title` (P3-06, TASK-0008); unselected tags paint the canvas, not `Reset` (BUG-0100); every `Clear` popup repaints `panel_bg` (P3-07, TASK-0009).
-  - Steps: The Command Bar Uses the Key and Splitter Styles · The Command Bar Fits Narrow Terminals · Panes Use the Shared Blocks (~3 steps) · Tags Paint the Canvas · Popups Repaint Their Panel (~2 steps)
-- **Phase 19 — Snapshots and docs.** Goal: snapshot tests and README match the amber default (P3-08, TASK-0010).
-  - Steps: Snapshots Match the Amber Chrome · README Shows the Default Theme
+**Direction reset decisions (user, 2026-12-01, superseding D31, D34, and the Phase 4 git-parity exemption):**
+- **D35 Phase order:** 16 Linux CI/CD stabilization first (routine), 17 application security hardening (routine), 18 zero-ignore supply-chain remediation (risky), 19 unified theme parser & role customizability (risky), 20 full Amber CRT chrome migration (routine), 21 Linux usability polish, snapshots & Linux sign-off (routine), 22 macOS & Windows expansion (risky, gated on Phase 21 sign-off).
+- **D36 Security & zero advisory ignores:** unpark and resolve all remaining `P1`/`P2` audit security items (`BUG-0020`, `BUG-0021`, `BUG-0023`, `BUG-0025` + `FEAT-0001`, `BUG-0026`, `BUG-0030`, `BUG-0035`) AND eliminate the remaining `bincode` (`RUSTSEC-2025-0141`) and `heapless` (`RUSTSEC-2026-0574..0582`) advisory ignores in `deny.toml`, using dependency swaps if required.
+- **D37 Styling & customizability:** finish full Amber CRT chrome across command bar, panes, tags, and popups alongside the unified role-based `theme.ron` loader (`D32`, `D33`); drop the base-less UI command-bar nag banner (`D34` dropped; `TASK-0140` closes without UI banner).
+- **D38 Multi-OS gate:** add macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) CI/CD and release builds strictly after Linux usability and full theming are signed off.
+
+- **Phase 16 — Linux CI/CD stabilization (routine).** Goal: every Linux CI and release gate (`stable`, MSRV `1.88`, `x86_64-unknown-linux-musl`, `rustfmt`, `tombi`, `cargo-deny`) runs green deterministically without tracker-file lint failures, flaky test retries, or upstream GitHub workflow leftovers.
+  - Done when: `tombi.toml` excludes `.tracker/**` and `.orrery/**` so `tombi format --check` passes on the tracked repository; `t7j_focus_leaves_only_loaded_empty_diff` (`BUG-0076`) waits deterministically on async diff load with zero flakiness; `.github/workflows/ci.yml`, `.github/workflows/cd.yml`, `Makefile`, and `Cargo.lock` have full Linux `gnu`/`musl`/MSRV `1.88` parity; upstream `.github/{FUNDING,stale}.yml` leftovers are removed.
+  - Steps: Exclude Tracker and Orrery Files From `tombi` · Fix the Empty-Diff Focus Test Race (`BUG-0076`) · Align Linux `ci.yml`, `cd.yml`, and `Cargo.lock` Parity · Remove Upstream `.github` Leftovers
+- **Phase 17 — Application security hardening (routine).** Goal: close every parked `P1`/`P2` security finding across `gitui`, `asyncgit`, and `git2-hooks` so untrusted repositories, symlinks, and CLI arguments cannot execute repo-local editors, escape containment, or inject flags/refs.
+  - Done when: `asyncgit` provides a trusted global-only git config reader (`FEAT-0001`) and `ExternalEditorPopup` stops executing repo-local `core.editor` (`BUG-0025`); external editor target paths are canonicalized inside `work_dir`/`git_dir` and passed after `--` (`BUG-0026`); `COMMIT_EDITMSG` is created atomically (`0o600`, non-symlink, bounded read, RAII cleanup) in `git2-hooks` and commit flows (`BUG-0020`); `git2-hooks::create_hook` sets `0o700` via `std::fs` without `chmod` subprocesses or `.unwrap()` panics (`BUG-0021`); `pre-push` hook stdin validates ref names against whitespace/control injection (`BUG-0023`); `--theme` (`BUG-0030`) and `-d`/`-w` (`BUG-0035`) validate paths cleanly.
+  - Steps: Trusted Global-Only Git Config Reader (`FEAT-0001`) · Stop Executing Repo-Local `core.editor` (`BUG-0025`) · Contain External Editor Target Paths and Pass `--` (`BUG-0026`) · Safe Atomic `COMMIT_EDITMSG` Handling (`BUG-0020`) · Safe `create_hook` Permissions Without `chmod` or Unwraps (`BUG-0021`) · Validate `pre-push` Hook Ref Names (`BUG-0023`) · Validate `--theme`, `-d`, and `-w` CLI Paths (`BUG-0030`, `BUG-0035`)
+  - Dropped behavior: executing `core.editor` from a repository's local `.git/config` (`GIT_EDITOR`, global/system `core.editor`, `$VISUAL`, and `$EDITOR` remain supported), and passing path separators or `..` traversal in `-t`/`--theme`.
+- **Phase 18 — Zero-ignore supply-chain remediation (risky).** Goal: remove all remaining RustSec advisory ignores (`RUSTSEC-2025-0141` `bincode` and `RUSTSEC-2026-0574..0582` `heapless`) from the dependency graph and `deny.toml` while preserving syntax highlighting and git hash functionality.
+  - Done when: `heapless 0.8.0` is eliminated from the `faster-hex`/`gix` dependency tree; syntax highlighting loads syntaxes and themes without `bincode 1.x` (`RUSTSEC-2025-0141`); `deny.toml` sets `ignore = []`; `cargo deny check` and the full Linux `gnu`, `musl`, and MSRV `1.88` gates pass with zero advisory exceptions.
+  - Steps: Eliminate `heapless 0.8` From the Dependency Graph · Replace the `bincode 1.x` Syntax Dump Dependency Path · Empty `deny.toml` Advisory Ignores and Verify Linux/MSRV Gates
+- **Phase 19 — Theme customizability: unified parser & semantic role tokens (risky).** Goal: replace the split patch/legacy theme loader and file-rewriting code with a single lenient `theme.ron` parser supporting mixed `Some(x)`/bare values and concise semantic role keys while keeping per-field overrides and upstream `~/.config/gitui/` compatibility.
+  - Done when: one parser loads patch, legacy full-format, and mixed `Some`/bare `theme.ron` files per field (`BUG-0101`); semantic role keys fill their mapped `Theme` fields while explicit per-field keys win (`D32`); `gitui` never rewrites `theme.ron` on disk (`save_patch` removed, `D33`); remaining semantic style helpers (`commandbar_key`, `commandbar_splitter`, `section_header`, `info_title`, `FEAT-0003`) are wired and tested; `THEMES.md` documents role tokens and precedence (`TASK-0140` closes without UI banner).
+  - Steps: Single Lenient Per-Field `theme.ron` Loader (`BUG-0101`) · Drop `save_patch` In-Place Theme Rewriting · Add Semantic Role Keys and Override Precedence · Add Remaining Semantic Theme Style Helpers (`FEAT-0003`) · Document Role Customization in `THEMES.md`
+  - Dropped behavior: automatic in-place conversion of legacy `theme.ron` files (`save_patch`), and the previously planned command-bar nag banner for base-less `theme.ron` files (`D34`).
+- **Phase 20 — Full Amber CRT UI chrome migration (routine).** Goal: complete porting the Nebulous/Orrery Amber CRT aesthetic across the command bar, all workspace panes, tag labels, and all modal popups with zero `Color::Reset` holes or mixed border styles.
+  - Done when: the command bar renders themed key badges and splitters (`FEAT-0005`, `P3-05`); all primary panes (`Status`, `Revlog`, `Files`, `Stashing`, `StashList`, `Details`, `Diff`, `SyntaxText`, `TextInput`) use the shared plain-border blocks, padded titles, and `section_header`/`info_title` helpers (`TASK-0008`, `P3-06`); unselected tag labels paint on the canvas instead of `Color::Reset` (`BUG-0100`); every `Clear`-based popup repaints `panel_bg` and uses `ui::popup_block`, fixing `MsgPopup::show_info` and `ExternalEditorPopup` styles (`TASK-0009`, `P3-07`, `FEAT-0002`).
+  - Steps: Command Bar Key Badges and Splitters (`FEAT-0005`) · Migrate Status, Stashing, and Diff Panes (`TASK-0008` part 1) · Migrate Log, Details, and Files Panes + Tag Canvas Paint (`TASK-0008` part 2, `BUG-0100`) · Migrate Core Dialog, Input, and Editor Popups (`TASK-0009` part 1) · Migrate List, Remote, and Inspection Popups (`TASK-0009` part 2)
+- **Phase 21 — Linux usability polish, snapshots & Linux sign-off (routine).** Goal: resolve the remaining high/medium Linux usability bugs, update `insta` snapshots and `README.md` to match the completed Amber CRT UI, and sign off on the Linux release build before starting additional OS targets.
+  - Done when: failed history loads surface an error instead of panicking in the rayon worker (`BUG-0075`); the command bar lays out cleanly on narrow terminals without blank leading rows (`BUG-0058`, `P2-24`); medium usability bugs (`BUG-0067` log selection vs pending restore, `BUG-0073` remote tag delete `pre-push` ref, `BUG-0081` blocked commit key consumption, `BUG-0082` `core.commentChar=auto`) are fixed; all `insta` snapshots and `README.md` reflect the finished Amber CRT UI (`TASK-0010`); user confirms Linux sign-off.
+  - Steps: Surface History Load Failures Without Panicking (`BUG-0075`) · Command Bar Layout on Narrow Terminals (`BUG-0058`) · Log Selection Restore and Blocked Commit Key Polish (`BUG-0067`, `BUG-0081`) · Remote Tag `pre-push` Ref and `core.commentChar=auto` (`BUG-0073`, `BUG-0082`) · Update `insta` Snapshots and `README.md` for Linux Sign-Off (`TASK-0010`)
+- **Phase 22 — Cross-platform expansion: macOS & Windows (risky, gated on Phase 21 sign-off).** Goal: bring the hardened, usable, Amber-themed app to macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) with full CI build/lint/test/advisory parity and release packaging.
+  - Done when: platform-conditional paths in `git2-hooks`, `asyncgit` (signing, credentials, paths), `clipboard`, `externaleditor`, and `args` compile and pass tests cleanly on macOS and Windows; `deny.toml` `[graph].targets` covers Linux (`gnu` + `musl`), macOS (`aarch64` + `x86_64`), and Windows (`x86_64-pc-windows-msvc`) with zero advisory ignores; `.github/workflows/ci.yml` runs Linux, macOS, and Windows matrices; `.github/workflows/cd.yml` builds and publishes release artifacts for Linux (`musl`), macOS (`aarch64` + `x86_64`), and Windows (`x86_64`).
+  - Steps: Audit and Fix macOS/Windows Conditional Compilation & Security Paths · Expand `deny.toml` Target Graph to macOS and Windows · Add macOS (`aarch64` + `x86_64`) and Windows (`x86_64` MSVC) Jobs to `ci.yml` · Add macOS and Windows Release Packaging to `cd.yml`
 
 ### Open Questions
 
-- **Q1 (Phase 16, D34):** how does the command bar hint go away within a session: a key, the next keypress, or it stays until the file gets a base? Ask at `/phase-plan 16`.
-- **Q2 (Phase 17, D32):** the role list and which fields each role drives (e.g. canvas, panel, accent, muted, rule, alert, add, delete). Ask at `/phase-plan 17`.
+- **Q1 (Phase 18, D36):** if `syntect` / `two-face` has no upstream release without `bincode 1.x`, do we switch syntax loading from `bincode` dumps to source `.sublime-syntax`/`.tmTheme` loading (`plist-load` / `yaml-load`), patch/fork, or swap highlighters? Ask at `/phase-plan 18` after checking crate options.
+- **Q2 (Phase 19, D32/D37):** exact semantic role key list and which `Theme` fields each role drives (e.g., `canvas`, `panel`, `primary`, `bright`, `dim`, `rule`, `alert`, `add`, `delete`). Ask at `/phase-plan 19`.
+- **Q3 (Phase 22, D38):** should Windows releases in `cd.yml` ship `.zip`/`.tar.gz` archives only, or also build an `.msi` installer via `wix/` (currently in `**Forbidden paths:**`)? Ask at `/phase-plan 22` after Linux sign-off.
 
 ### Parked
 
