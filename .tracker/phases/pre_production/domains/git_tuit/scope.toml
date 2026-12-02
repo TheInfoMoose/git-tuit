@@ -1497,6 +1497,6 @@ created_at = "2026-12-02T00:17:38Z"
 [[items.tasks]]
 id = "TASK-0151"
 title = "Remove Upstream .github Leftovers"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T00:17:38Z"
