@@ -1511,6 +1511,6 @@ created_at = "2026-12-02T04:56:59Z"
 [[items.tasks]]
 id = "TASK-0157"
 title = "Validate --theme, -d, and -w CLI Paths (BUG-0030, BUG-0035)"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T04:56:59Z"
