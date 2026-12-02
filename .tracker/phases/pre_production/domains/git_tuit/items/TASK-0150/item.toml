@@ -4,17 +4,22 @@ schema_version = 2
 id = "TASK-0150"
 type = "task"
 title = "Align Linux ci.yml, cd.yml, and Makefile Parity"
-status = "open"
+status = "closed"
 severity = "medium"
 scope_ref = "git_tuit"
 created_at = "2026-12-02T00:17:38Z"
-updated_at = "2026-12-02T00:17:38Z"
+updated_at = "2026-12-02T01:42:39Z"
 source_ref = "STEP 16D"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 2
 iteration_count = 1
+last_timer_session = "TASK-0150@2026-12-02T01:40:27Z"
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-02"
+commit = "04e80763"
+summary = "STEP 16D: Align Linux `ci.yml`, `cd.yml`, and `Makefile` Parity (phased check PASS)"
