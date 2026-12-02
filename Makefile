@@ -22,7 +22,7 @@ release-linux-musl: build-linux-musl-release
 	tar -C ./target/x86_64-unknown-linux-musl/release/ -czvf ./release/gitui-linux-x86_64.tar.gz ./gitui
 
 build-linux-musl-debug:
-	cargo build --target=x86_64-unknown-linux-musl
+	cargo build --workspace --target=x86_64-unknown-linux-musl --locked
 
 build-linux-musl-release:
 	cargo build --release --target=x86_64-unknown-linux-musl --locked
@@ -37,7 +37,7 @@ fmt:
 	cargo fmt --all -- --check
 
 clippy:
-	cargo clippy --workspace --all-targets -- -D warnings
+	cargo clippy --workspace --all-targets --locked -- -D warnings
 
 check: fmt clippy test sort deny
 

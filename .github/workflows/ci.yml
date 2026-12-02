@@ -44,10 +44,12 @@ jobs:
         run: cargo test --workspace --locked
 
       - name: Run clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Build Release
-        run: cargo build --release --locked
+        run: |
+          cargo build --release --locked
+          ./target/release/gitui --version
 
       - name: Binary Size
         run: ls -l ./target/release/gitui
@@ -76,7 +78,7 @@ jobs:
 
       - name: Build Debug
         run: |
-          cargo build --target x86_64-unknown-linux-musl --locked
+          cargo build --workspace --target x86_64-unknown-linux-musl --locked
           ./target/x86_64-unknown-linux-musl/debug/gitui --version
 
       - name: Build Release
@@ -96,8 +98,9 @@ jobs:
 
       # no RUSTUP_TOOLCHAIN here: rustfmt must match rust-toolchain.toml
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@1.99.1
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.99.1"
           components: rustfmt
 
       - name: Restore cargo cache

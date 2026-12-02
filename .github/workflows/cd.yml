@@ -31,12 +31,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y musl-tools gpgsm
 
       - name: Run tests
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --target x86_64-unknown-linux-musl --locked
 
       - name: Build Release Linux
         env:
           GITUI_RELEASE: 1
-        run: make release-linux-musl
+        run: |
+          make release-linux-musl
+          ./target/x86_64-unknown-linux-musl/release/gitui --version
+          ls -l ./release/gitui-linux-x86_64.tar.gz
 
       - name: Extract release notes
         id: release_notes
