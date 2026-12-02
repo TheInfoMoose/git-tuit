@@ -1469,7 +1469,7 @@ created_at = "2026-11-24T19:13:38Z"
 [[items.tasks]]
 id = "TASK-0147"
 title = "Exclude Tracker and Orrery Files From tombi"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T00:17:38Z"
 
