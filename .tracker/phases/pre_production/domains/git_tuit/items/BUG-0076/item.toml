@@ -2,11 +2,11 @@
 id = "BUG-0076"
 type = "bug"
 title = "Flaky test t7j_focus_leaves_only_loaded_empty_diff due to async diff-loading race"
-status = "pending"
+status = "closed"
 severity = "medium"
 scope_ref = "git_tuit"
 created_at = "2026-11-22T05:55:58Z"
-updated_at = "2026-11-22T05:55:58Z"
+updated_at = "2026-12-02T04:01:26Z"
 
 [effort]
 logged_time_minutes = 0
@@ -14,4 +14,8 @@ iteration_count = 1
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-02"
+commit = "31b0c718"
+summary = "STEP 16B: eliminated AsyncDiff timing race in t7j_focus_leaves_only_loaded_empty_diff"
