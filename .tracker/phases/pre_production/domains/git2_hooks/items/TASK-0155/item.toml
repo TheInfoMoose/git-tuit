@@ -12,8 +12,9 @@ updated_at = "2026-12-02T11:42:31Z"
 source_ref = "STEP 17D"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 386
 iteration_count = 1
+last_timer_session = "TASK-0155@2026-12-02T05:15:55Z"
 
 [history]
 recurrence_count = 0
