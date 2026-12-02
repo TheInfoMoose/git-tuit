@@ -51,6 +51,13 @@ status = "closed"
 severity = "low"
 created_at = "2026-11-21T05:52:00Z"
 
+[[items.bugs]]
+id = "BUG-0102"
+title = "Fix intermittent ETXTBSY when spawning newly created hooks in parallel tests"
+status = "pending"
+severity = "medium"
+created_at = "2026-12-02T05:20:46Z"
+
 [[items.tasks]]
 id = "TASK-0028"
 title = "git2-hooks clippy and python3 hook tests"
@@ -68,7 +75,7 @@ created_at = "2026-11-21T14:42:35Z"
 [[items.tasks]]
 id = "TASK-0155"
 title = "Safe Atomic COMMIT_EDITMSG Handling (BUG-0020)"
-status = "open"
+status = "pending"
 severity = "medium"
 created_at = "2026-12-02T04:56:59Z"
 
