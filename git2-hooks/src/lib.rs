@@ -144,35 +144,45 @@ impl HookRunResponse {
 }
 
 /// helper method to create git hooks programmatically (heavy used in unittests)
-///
-/// # Panics
-/// Panics if hook could not be created
 pub fn create_hook(
 	r: &Repository,
 	hook: &str,
 	hook_script: &[u8],
-) -> PathBuf {
-	let hook = HookPaths::new(r, None, hook).unwrap();
+) -> Result<PathBuf> {
+	let hook = HookPaths::new(r, None, hook)?;
 
-	let path = hook.hook.clone();
+	create_hook_in_path(&hook.hook, hook_script)?;
 
-	create_hook_in_path(&hook.hook, hook_script);
-
-	path
+	Ok(hook.hook)
 }
 
-fn create_hook_in_path(path: &Path, hook_script: &[u8]) {
-	File::create(path).unwrap().write_all(hook_script).unwrap();
-
+fn create_hook_in_path(
+	path: &Path,
+	hook_script: &[u8],
+) -> Result<()> {
 	#[cfg(unix)]
-	{
-		std::process::Command::new("chmod")
-			.arg("+x")
-			.arg(path)
-			// .current_dir(path)
-			.output()
-			.unwrap();
-	}
+	let mut file = {
+		use std::{
+			fs::{OpenOptions, Permissions},
+			os::unix::fs::{OpenOptionsExt, PermissionsExt},
+		};
+
+		let file = OpenOptions::new()
+			.write(true)
+			.create(true)
+			.truncate(true)
+			.mode(0o700)
+			.open(path)?;
+		let perms = Permissions::from_mode(0o700);
+		file.set_permissions(perms)?;
+		file
+	};
+
+	#[cfg(not(unix))]
+	let mut file = File::create(path)?;
+
+	file.write_all(hook_script)?;
+	Ok(())
 }
 
 /// Git hook: `commit_msg`
@@ -454,7 +464,7 @@ mod tests {
 exit 0
         ";
 
-		create_hook(&repo, HOOK_POST_COMMIT, hook);
+		create_hook(&repo, HOOK_POST_COMMIT, hook).unwrap();
 
 		let res = hooks_post_commit(&repo, None).unwrap();
 
@@ -469,7 +479,7 @@ exit 0
 exit 0
         ";
 
-		create_hook(&repo, HOOK_COMMIT_MSG, hook);
+		create_hook(&repo, HOOK_COMMIT_MSG, hook).unwrap();
 
 		let mut msg = String::from("test");
 		let res = hooks_commit_msg(&repo, None, &mut msg).unwrap();
@@ -489,7 +499,7 @@ printf "$COMMIT_MSG" | sed 's/sth/shell_command/g' > "$1"
 exit 0
         "#;
 
-		create_hook(&repo, HOOK_COMMIT_MSG, hook);
+		create_hook(&repo, HOOK_COMMIT_MSG, hook).unwrap();
 
 		let mut msg = String::from("test_sth");
 		let res = hooks_commit_msg(&repo, None, &mut msg).unwrap();
@@ -507,7 +517,7 @@ exit 0
 exit 0
         ";
 
-		create_hook(&repo, HOOK_PRE_COMMIT, hook);
+		create_hook(&repo, HOOK_PRE_COMMIT, hook).unwrap();
 		let res = hooks_pre_commit(&repo, None).unwrap();
 		assert!(res.is_successful());
 	}
@@ -520,7 +530,7 @@ exit 0
 
 		let hook = b"echo \"$@\"\nexit 42";
 
-		create_hook(&repo, HOOK_PRE_COMMIT, hook);
+		create_hook(&repo, HOOK_PRE_COMMIT, hook).unwrap();
 
 		let hook =
 			HookPaths::new(&repo, None, HOOK_PRE_COMMIT).unwrap();
@@ -563,7 +573,8 @@ exit 0
 		create_hook_in_path(
 			dbg!(custom_hooks_path.join(HOOK_PRE_COMMIT).as_path()),
 			hook,
-		);
+		)
+		.unwrap();
 
 		let res =
 			hooks_pre_commit(&repo, Some(&["../.myhooks"])).unwrap();
@@ -580,7 +591,7 @@ exit 0
 exit 0
         ";
 
-			create_hook(&repo, HOOK_PRE_COMMIT, hook);
+			create_hook(&repo, HOOK_PRE_COMMIT, hook).unwrap();
 		}
 
 		{
@@ -595,7 +606,8 @@ exit 1
 					.join(HOOK_PRE_COMMIT)
 					.as_path()),
 				reject_hook,
-			);
+			)
+			.unwrap();
 		}
 
 		let res =
@@ -613,7 +625,7 @@ echo 'rejected'
 exit 1
         ";
 
-		create_hook(&repo, HOOK_PRE_COMMIT, hook);
+		create_hook(&repo, HOOK_PRE_COMMIT, hook).unwrap();
 		let res = hooks_pre_commit(&repo, None).unwrap();
 		assert!(!res.is_successful());
 	}
@@ -629,7 +641,7 @@ export
 exit 1
         ";
 
-		create_hook(&repo, HOOK_PRE_COMMIT, hook);
+		create_hook(&repo, HOOK_PRE_COMMIT, hook).unwrap();
 		let res = hooks_pre_commit(&repo, None).unwrap();
 
 		let HookResult::Run(response) = res else {
@@ -656,7 +668,8 @@ echo 'rejected'
 exit 1
         ";
 
-		create_hook_in_path(&hooks.path().join("pre-commit"), hook);
+		create_hook_in_path(&hooks.path().join("pre-commit"), hook)
+			.unwrap();
 
 		repo.config()
 			.unwrap()
@@ -685,7 +698,7 @@ echo 'rejected'
 exit 1
         ";
 
-		create_hook(&repo, HOOK_PRE_COMMIT, hook);
+		create_hook(&repo, HOOK_PRE_COMMIT, hook).unwrap();
 		let res = hooks_pre_commit(&repo, None).unwrap();
 		assert!(!res.is_successful());
 	}
@@ -706,7 +719,7 @@ import sys
 sys.exit(0)
         ";
 
-		create_hook(&repo, HOOK_PRE_COMMIT, hook);
+		create_hook(&repo, HOOK_PRE_COMMIT, hook).unwrap();
 		let res = hooks_pre_commit(&repo, None).unwrap();
 		assert!(res.is_successful(), "{res:?}");
 	}
@@ -727,7 +740,7 @@ import sys
 sys.exit(1)
         ";
 
-		create_hook(&repo, HOOK_PRE_COMMIT, hook);
+		create_hook(&repo, HOOK_PRE_COMMIT, hook).unwrap();
 		let res = hooks_pre_commit(&repo, None).unwrap();
 		assert!(!res.is_successful());
 	}
@@ -742,7 +755,7 @@ sys.exit(1)
 	exit 1
         ";
 
-		create_hook(&repo, HOOK_COMMIT_MSG, hook);
+		create_hook(&repo, HOOK_COMMIT_MSG, hook).unwrap();
 
 		let mut msg = String::from("test");
 		let res = hooks_commit_msg(&repo, None, &mut msg).unwrap();
@@ -766,7 +779,7 @@ echo 'msg' > \"$1\"
 exit 0
         ";
 
-		create_hook(&repo, HOOK_COMMIT_MSG, hook);
+		create_hook(&repo, HOOK_COMMIT_MSG, hook).unwrap();
 
 		let mut msg = String::from("test");
 		let res = hooks_commit_msg(&repo, None, &mut msg).unwrap();
@@ -806,7 +819,7 @@ echo \"msg:$2\" > \"$1\"
 exit 0
         ";
 
-		create_hook(&repo, HOOK_PREPARE_COMMIT_MSG, hook);
+		create_hook(&repo, HOOK_PREPARE_COMMIT_MSG, hook).unwrap();
 
 		let mut msg = String::from("test");
 		let res = hooks_prepare_commit_msg(
@@ -831,7 +844,7 @@ echo 'rejected'
 exit 2
         ";
 
-		create_hook(&repo, HOOK_PREPARE_COMMIT_MSG, hook);
+		create_hook(&repo, HOOK_PREPARE_COMMIT_MSG, hook).unwrap();
 
 		let mut msg = String::from("test");
 		let res = hooks_prepare_commit_msg(
@@ -865,7 +878,7 @@ exit 2
 exit 0
 	";
 
-		create_hook(&repo, HOOK_PRE_PUSH, hook);
+		create_hook(&repo, HOOK_PRE_PUSH, hook).unwrap();
 
 		let branch = head_branch(&repo);
 		let updates = [branch_update(
@@ -896,7 +909,7 @@ exit 0
 echo 'failed'
 exit 3
 	";
-		create_hook(&repo, HOOK_PRE_PUSH, hook);
+		create_hook(&repo, HOOK_PRE_PUSH, hook).unwrap();
 
 		let branch = head_branch(&repo);
 		let updates = [branch_update(
@@ -932,7 +945,7 @@ echo \"arg1=$1 arg2=$2\"
 exit 0
 	";
 
-		create_hook(&repo, HOOK_PRE_PUSH, hook);
+		create_hook(&repo, HOOK_PRE_PUSH, hook).unwrap();
 
 		let branch = head_branch(&repo);
 		let updates =
@@ -969,7 +982,7 @@ echo \"remote_url=$2\"
 exit 0
 	";
 
-		create_hook(&repo, HOOK_PRE_PUSH, hook);
+		create_hook(&repo, HOOK_PRE_PUSH, hook).unwrap();
 
 		let branch = head_branch(&repo);
 		let updates = [branch_update(
@@ -1009,7 +1022,7 @@ cat
 exit 0
 	";
 
-		create_hook(&repo, HOOK_PRE_PUSH, hook);
+		create_hook(&repo, HOOK_PRE_PUSH, hook).unwrap();
 
 		let branch = head_branch(&repo);
 		let branch_update = branch_update(
@@ -1071,7 +1084,7 @@ cat
 exit 0
 	";
 
-		create_hook(&repo, HOOK_PRE_PUSH, hook);
+		create_hook(&repo, HOOK_PRE_PUSH, hook).unwrap();
 
 		let branch = head_branch(&repo);
 		let updates = [branch_update(
@@ -1109,7 +1122,7 @@ cat
 exit 0
 		";
 
-		create_hook(&repo, HOOK_PRE_PUSH, hook);
+		create_hook(&repo, HOOK_PRE_PUSH, hook).unwrap();
 
 		let branch = head_branch(&repo);
 		let updates = [branch_update(
@@ -1196,7 +1209,7 @@ cat
 exit 0
 ";
 
-		create_hook(&repo, HOOK_PRE_PUSH, hook);
+		create_hook(&repo, HOOK_PRE_PUSH, hook).unwrap();
 
 		let branch = head_branch(&repo);
 		let updates = [branch_update(
@@ -1223,5 +1236,55 @@ exit 0
 
 		assert!(response.is_successful());
 		assert_eq!(response.stdout, expected_stdin);
+	}
+
+	#[test]
+	#[cfg(unix)]
+	fn t17c_create_hook_mode_0700_and_error_result() {
+		use std::os::unix::fs::PermissionsExt;
+
+		let (_td, repo) = repo_init();
+		let hook = b"#!/bin/sh\nexit 0\n";
+
+		let path = create_hook(&repo, HOOK_PRE_COMMIT, hook).unwrap();
+		let mode =
+			std::fs::metadata(&path).unwrap().permissions().mode();
+		assert_eq!(mode & 0o777, 0o700);
+
+		let existing_path =
+			repo.path().join("hooks").join(HOOK_POST_COMMIT);
+		File::create(&existing_path)
+			.unwrap()
+			.write_all(b"old")
+			.unwrap();
+		std::fs::set_permissions(
+			&existing_path,
+			std::fs::Permissions::from_mode(0o644),
+		)
+		.unwrap();
+		assert_eq!(
+			std::fs::metadata(&existing_path)
+				.unwrap()
+				.permissions()
+				.mode() & 0o777,
+			0o644
+		);
+
+		let overwritten =
+			create_hook(&repo, HOOK_POST_COMMIT, hook).unwrap();
+		assert_eq!(overwritten, existing_path);
+		let mode = std::fs::metadata(&overwritten)
+			.unwrap()
+			.permissions()
+			.mode();
+		assert_eq!(mode & 0o777, 0o700);
+
+		let missing_dir = repo.path().join("nonexistent-hooks-dir");
+		repo.config()
+			.unwrap()
+			.set_str("core.hooksPath", missing_dir.to_str().unwrap())
+			.unwrap();
+		let res = create_hook(&repo, HOOK_PRE_COMMIT, hook);
+		assert!(res.is_err());
 	}
 }

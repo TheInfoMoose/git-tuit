@@ -322,20 +322,29 @@ mod tests {
 	}
 
 	fn create_hook_in_path(path: &Path, hook_script: &[u8]) {
-		std::fs::File::create(path)
-			.unwrap()
-			.write_all(hook_script)
-			.unwrap();
-
 		#[cfg(unix)]
-		{
-			std::process::Command::new("chmod")
-				.arg("+x")
-				.arg(path)
-				// .current_dir(path)
-				.output()
+		let mut file = {
+			use std::{
+				fs::{OpenOptions, Permissions},
+				os::unix::fs::{OpenOptionsExt, PermissionsExt},
+			};
+
+			let file = OpenOptions::new()
+				.write(true)
+				.create(true)
+				.truncate(true)
+				.mode(0o700)
+				.open(path)
 				.unwrap();
-		}
+			file.set_permissions(Permissions::from_mode(0o700))
+				.unwrap();
+			file
+		};
+
+		#[cfg(not(unix))]
+		let mut file = std::fs::File::create(path).unwrap();
+
+		file.write_all(hook_script).unwrap();
 	}
 
 	#[test]
@@ -352,7 +361,8 @@ mod tests {
 			&repo,
 			git2_hooks::HOOK_POST_COMMIT,
 			hook,
-		);
+		)
+		.unwrap();
 
 		let subfolder = root.join("foo/");
 		std::fs::create_dir_all(&subfolder).unwrap();
@@ -383,7 +393,8 @@ mod tests {
 			&repo,
 			git2_hooks::HOOK_PRE_COMMIT,
 			hook,
-		);
+		)
+		.unwrap();
 		let res = hooks_pre_commit(repo_path).unwrap();
 		if let HookResult::NotOk(res) = res {
 			assert_eq!(
@@ -411,7 +422,8 @@ mod tests {
 			&repo,
 			git2_hooks::HOOK_COMMIT_MSG,
 			hook,
-		);
+		)
+		.unwrap();
 
 		let subfolder = root.join("foo/");
 		std::fs::create_dir_all(&subfolder).unwrap();
@@ -472,7 +484,8 @@ exit 1
 			&repo,
 			git2_hooks::HOOK_PRE_PUSH,
 			hook,
-		);
+		)
+		.unwrap();
 
 		let commit_id = repo.head().unwrap().target().unwrap();
 		let update = git2_hooks::PrePushRef::new(
