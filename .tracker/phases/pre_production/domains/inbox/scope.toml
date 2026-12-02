@@ -67,6 +67,6 @@ created_at = "2026-11-23T15:26:13Z"
 [[items.tasks]]
 id = "TASK-0154"
 title = "Safe create_hook Permissions Without chmod or Unwraps (BUG-0021)"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T04:56:59Z"
