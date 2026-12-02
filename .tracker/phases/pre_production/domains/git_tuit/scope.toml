@@ -1483,7 +1483,7 @@ created_at = "2026-12-02T00:17:38Z"
 [[items.tasks]]
 id = "TASK-0149"
 title = "Update url Lockfile Dependency Past RUSTSEC-2026-0592"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T00:17:38Z"
 
