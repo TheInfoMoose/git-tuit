@@ -55,5 +55,5 @@ type = "custom"
 path = "domains/wix"
 
 [summary]
-total_items = 264
-completed_items = 216
+total_items = 269
+completed_items = 222

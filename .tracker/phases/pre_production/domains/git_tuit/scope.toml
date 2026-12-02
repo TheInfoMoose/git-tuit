@@ -216,14 +216,14 @@ created_at = "2026-11-21T05:36:39Z"
 [[items.bugs]]
 id = "BUG-0025"
 title = "Stop executing repo-local core.editor"
-status = "pending"
+status = "closed"
 severity = "critical"
 created_at = "2026-11-21T05:36:39Z"
 
 [[items.bugs]]
 id = "BUG-0026"
 title = "Contain external editor target path and add option terminator"
-status = "pending"
+status = "closed"
 severity = "critical"
 created_at = "2026-11-21T05:36:39Z"
 
@@ -251,7 +251,7 @@ created_at = "2026-11-21T05:36:39Z"
 [[items.bugs]]
 id = "BUG-0030"
 title = "Reject path traversal in --theme argument"
-status = "pending"
+status = "closed"
 severity = "critical"
 created_at = "2026-11-21T05:36:39Z"
 
@@ -286,7 +286,7 @@ created_at = "2026-11-21T05:36:39Z"
 [[items.bugs]]
 id = "BUG-0035"
 title = "Validate -d and -w directory arguments"
-status = "pending"
+status = "closed"
 severity = "medium"
 created_at = "2026-11-21T05:36:39Z"
 
@@ -660,6 +660,27 @@ title = "Say a theme file must not mix Some and bare colors"
 status = "pending"
 severity = "low"
 created_at = "2026-11-24T20:07:14Z"
+
+[[items.bugs]]
+id = "BUG-0103"
+title = "Drop unconditional -- before canonical editor target path"
+status = "pending"
+severity = "medium"
+created_at = "2026-12-02T12:12:36Z"
+
+[[items.bugs]]
+id = "BUG-0104"
+title = "Fix validate_editor_command rejecting ~/ and VAR=/path editor commands"
+status = "pending"
+severity = "medium"
+created_at = "2026-12-02T12:12:39Z"
+
+[[items.bugs]]
+id = "BUG-0105"
+title = "Fall back to default system PATH when PATH is unset in external editor launch"
+status = "pending"
+severity = "low"
+created_at = "2026-12-02T12:12:41Z"
 
 [[items.features]]
 id = "FEAT-0002"
