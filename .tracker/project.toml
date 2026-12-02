@@ -8,7 +8,7 @@ created_at = "2026-11-21T05:19:38Z"
 [counters]
 bug = 101
 feature = 5
-task = 146
+task = 151
 
 [[phases.registry]]
 id = "pre_production"
@@ -132,7 +132,6 @@ tags = []
 flags = []
 files = [
     "asyncgit/Cargo.toml",
-    "asyncgit/LICENSE.md",
     "asyncgit/README.md",
     "asyncgit/src/asyncjob/mod.rs",
     "asyncgit/src/blame.rs",
@@ -199,6 +198,23 @@ files = [
 ]
 
 [[components.registry]]
+id = "docs"
+name = "docs"
+relative_path = "docs"
+component_type = "custom"
+tech_stack = []
+tags = []
+flags = []
+files = [
+    "docs/baseline/clippy.txt",
+    "docs/baseline/test.txt",
+    "docs/pilot/phase-7-pilot.md",
+    "docs/pilot/repo-rules-pilot.md",
+    "docs/pilot/repo-rules-v2.md",
+    "docs/pilot/step-7N.md",
+]
+
+[[components.registry]]
 id = "filetreelist"
 name = "filetreelist"
 relative_path = "filetreelist"
@@ -208,7 +224,6 @@ tags = []
 flags = []
 files = [
     "filetreelist/Cargo.toml",
-    "filetreelist/LICENSE.md",
     "filetreelist/README.md",
     "filetreelist/demo.gif",
     "filetreelist/src/error.rs",
@@ -230,7 +245,6 @@ tags = []
 flags = []
 files = [
     "git2-hooks/Cargo.toml",
-    "git2-hooks/LICENSE.md",
     "git2-hooks/README.md",
     "git2-hooks/src/error.rs",
     "git2-hooks/src/hookspath.rs",
@@ -247,7 +261,6 @@ tags = []
 flags = []
 files = [
     "git2-testing/Cargo.toml",
-    "git2-testing/LICENSE.md",
     "git2-testing/README.md",
     "git2-testing/src/lib.rs",
 ]
@@ -268,6 +281,7 @@ files = [
     ".editorconfig",
     "AUDIT_REPORT.md",
     "CHANGELOG.md",
+    "CLAUDE.md",
     "CONTRIBUTING.md",
     "Cargo.lock",
     "Cargo.toml",
@@ -388,7 +402,6 @@ tags = []
 flags = []
 files = [
     "invalidstring/Cargo.toml",
-    "invalidstring/LICENSE.md",
     "invalidstring/README.md",
     "invalidstring/src/lib.rs",
 ]
@@ -403,10 +416,19 @@ tags = []
 flags = []
 files = [
     "scopetime/Cargo.toml",
-    "scopetime/LICENSE.md",
     "scopetime/README.md",
     "scopetime/src/lib.rs",
 ]
+
+[[components.registry]]
+id = "scripts"
+name = "scripts"
+relative_path = "scripts"
+component_type = "build_scripts"
+tech_stack = ["shell"]
+tags = []
+flags = []
+files = ["scripts/phased-step.sh"]
 
 [[components.registry]]
 id = "wix"

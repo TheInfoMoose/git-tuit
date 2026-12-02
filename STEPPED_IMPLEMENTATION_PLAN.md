@@ -38,12 +38,16 @@
 **How to read this:** work goes strictly top to bottom through **Up Next**, one step at a time. The **#** column is the only order. Step IDs are kept because commits and notes cite them. A step whose "Waits on" names an Open Question or a **[USER]** action doesn't start until that's resolved.
 
 **Who runs what (phased workflow, through Orrery `gemini-phased`):**
-- **Claude** writes the phase as contract steps (behavior, interfaces and test outcomes, not code) in a planning session, and reviews it in a separate fresh review session at the end. Stopped phases are fixed in their own issue session. It never builds or tests code here.
-- **Gemini Hydrogen** (`agy-hydrogen-orch`, stage 0) routes the step; **Gemini Neon** (`agy-neon-impl`, stage 1) executes it; **Hydrogen** (`agy-hydrogen-val`, stage 2) reads the diff. Orrery's `phased:step_start` hook runs PRE_GATE, `neb start` and the snapshot; the `phased:step_check` gate runs `scripts/phased-step.sh check`; `phased:step_commit` commits on pass; `phased:step_defer` saves the attempt and restores the tree on deferral. Nothing failing is committed.
+- **Planning & review (fresh Hydrogen / Claude sessions):** `project-plan` maintains the roadmap; `phase-plan` writes one phase as contract steps (behavior, interfaces, invariants, and test outcomes — never pre-written function bodies); `phase-review` runs an independent code-first review in a fresh session after the phase finishes. Stopped or deferred steps are triaged in a fresh **Neon** `phase-issue` session.
+- **Execution (Orrery `gemini-phased`):** **Gemini Hydrogen** (`agy-hydrogen-orch`, stage 0) routes each step; **Gemini Neon** (`agy-neon-impl`, stage 1) executes it; **Hydrogen** (`agy-hydrogen-val`, stage 2) validates the diff. Orrery's `phased:step_start` hook runs `PRE_GATE`, `neb start`, and the snapshot; the `phased:step_check` gate runs `scripts/phased-step.sh check`; `phased:step_commit` commits on pass; `phased:step_defer` saves the attempt and restores the tree on deferral. Nothing failing is committed.
 - **Neon** never commits, never edits this file, and never edits the forbidden paths. It files bugs and scope lapses as **pending** neb items.
-- **Two failures** on one step → the step is deferred. A step whose PRE_GATE then fails is deferred without running. Too many deferrals (`max(2, ⌈steps/3⌉)`) stop the phase early.
+- **Two failures** on one step → the step is deferred. A step whose `PRE_GATE` then fails is deferred without running. Too many deferrals (`max(2, ⌈steps/3⌉)`) stop the phase early.
 
-**Phase goal (Phase 15):** a `theme.ron` that sets `base` keeps its colors whether or not they're wrapped in `Some`; the base-less notice is proven by a test; the changelog describes the amber default; the frame is painted with the theme canvas color, the tab bar uses the amber chrome, and the spinner is themed.
+**Phase goal (Phase 16):** every Linux CI and release gate (`stable`, MSRV `1.88`, `x86_64-unknown-linux-musl`, `rustfmt`, `tombi`, `cargo-deny`) runs green deterministically without tracker-file lint failures, flaky test retries, lockfile advisory failures, or upstream GitHub leftovers.
+
+**Phase 16 format:** contract steps (outcome steps v2 with the TASK-0091 rule and a Tests list per step). Takes `BUG-0076` (flaky `t7j_focus_leaves_only_loaded_empty_diff` async diff race), `tombi.toml` `.tracker/**`/`.orrery/**` exclusions, the `RUSTSEC-2026-0592` (`url` `2.5.4` -> `2.5.9`) lockfile fix blocking `cargo deny check`, Linux `ci.yml`/`cd.yml`/`Makefile` parity, and removal of upstream `.github/{FUNDING,stale}.yml`.
+
+_Phase 15 goal (done, reviewed 2026-11-24):_ a `theme.ron` that sets `base` keeps its colors whether or not they're wrapped in `Some`; the base-less notice is proven by a test; the changelog describes the amber default; the frame is painted with the theme canvas color, the tab bar uses the amber chrome, and the spinner is themed.
 
 **Phase 15 format:** outcome steps v2 with the TASK-0091 rule and a Tests list per step. Takes the Phase 14 review findings BUG-0098, TASK-0140, BUG-0099 and the first chrome item FEAT-0004 (P3-04, frame paint, tab bar, spinner). The rest of the chrome stays in the Phase 16 outline.
 
@@ -142,12 +146,11 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 
 | # | Step | Command | Scope | Target Files | Waits on |
 | :---: | :--- | :---: | :--- | :--- | :--- |
-| 1 | **STEP 15A** | `/goal` | A Base File Keeps Its Bare Colors | `src/ui/style.rs`, `THEMES.md` | — |
-| 2 | **STEP 15B** | `/goal` | The Base-Less Notice Is Tested | `src/ui/style.rs` | STEP 15A |
-| 3 | **STEP 15C** | `/goal` | The Changelog Names the Amber Default | `CHANGELOG.md` | — |
-| 4 | **STEP 15D** | `/goal` | The Frame Is Painted With the Canvas Color | `src/ui/style.rs`, `src/app.rs`, `THEMES.md` | — |
-| 5 | **STEP 15E** | `/goal` | The Tab Bar Uses the Amber Chrome | `src/ui/style.rs`, `src/app.rs`, `THEMES.md` | — |
-| 6 | **STEP 15F** | `/goal` | The Spinner Uses the Theme | `src/spinner.rs`, `src/gitui.rs`, `src/ui/style.rs` | STEP 15D |
+| 1 | **STEP 16A** | `/goal` | Exclude Tracker and Orrery Files From `tombi` | `tombi.toml` | — |
+| 2 | **STEP 16B** | `/goal` | Fix the Empty-Diff Focus Test Race (`BUG-0076`) | `src/tabs/status.rs` | — |
+| 3 | **STEP 16C** | `/goal` | Update `url` Lockfile Dependency Past `RUSTSEC-2026-0592` | `Cargo.lock` | — |
+| 4 | **STEP 16D** | `/goal` | Align Linux `ci.yml`, `cd.yml`, and `Makefile` Parity | `.github/workflows/ci.yml`, `.github/workflows/cd.yml`, `Makefile` | — |
+| 5 | **STEP 16E** | `/goal` | Remove Upstream `.github` Leftovers | `.github/FUNDING.yml`, `.github/stale.yml` | — |
 
 ### Completed
 
@@ -263,6 +266,12 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 | **STEP 13C** | ✅ a6fd16f9 | `/goal` | Amber Only on Truecolor Terminals (follow-up BUG-0096 in 14B) | `src/ui/style.rs`, `THEMES.md`, `README.md` |
 | **STEP 14A** | ✅ 93ab6f31 | `/goal` | The Theme Base Is Read Leniently and Never Rewritten (follow-up BUG-0098 in 15A) | `src/ui/style.rs` |
 | **STEP 14B** | ✅ 51376e33 | `/goal` | Base-Less Theme Files Say How to Get Amber (follow-ups TASK-0140, BUG-0099 in 15B, 15C) | `src/ui/style.rs`, `THEMES.md`, `CHANGELOG.md` |
+| **STEP 15A** | ✅ 9bad38e8 | `/goal` | A Base File Keeps Its Bare Colors (follow-up BUG-0101 in Phase 19) | `src/ui/style.rs`, `THEMES.md` |
+| **STEP 15B** | ✅ a2ff302b | `/goal` | The Base-Less Notice Is Tested | `src/ui/style.rs` |
+| **STEP 15C** | ✅ 2ebd4272 | `/goal` | The Changelog Names the Amber Default | `CHANGELOG.md` |
+| **STEP 15D** | ✅ 09940160 | `/goal` | The Frame Is Painted With the Canvas Color (follow-up BUG-0100 in Phase 20) | `src/ui/style.rs`, `src/app.rs`, `THEMES.md` |
+| **STEP 15E** | ✅ 31ca70d1 | `/goal` | The Tab Bar Uses the Amber Chrome | `src/ui/style.rs`, `src/app.rs`, `THEMES.md` |
+| **STEP 15F** | ✅ 70610e7a | `/goal` | The Spinner Uses the Theme | `src/spinner.rs`, `src/gitui.rs`, `src/ui/style.rs` |
 
 ### User Step: IMAGE
 
@@ -306,9 +315,6 @@ Outlines only (goal + step titles). Full step blocks are written in a fresh `pha
 - **D37 Styling & customizability:** finish full Amber CRT chrome across command bar, panes, tags, and popups alongside the unified role-based `theme.ron` loader (`D32`, `D33`); drop the base-less UI command-bar nag banner (`D34` dropped; `TASK-0140` closes without UI banner).
 - **D38 Multi-OS gate:** add macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) CI/CD and release builds strictly after Linux usability and full theming are signed off.
 
-- **Phase 16 — Linux CI/CD stabilization (routine).** Goal: every Linux CI and release gate (`stable`, MSRV `1.88`, `x86_64-unknown-linux-musl`, `rustfmt`, `tombi`, `cargo-deny`) runs green deterministically without tracker-file lint failures, flaky test retries, or upstream GitHub workflow leftovers.
-  - Done when: `tombi.toml` excludes `.tracker/**` and `.orrery/**` so `tombi format --check` passes on the tracked repository; `t7j_focus_leaves_only_loaded_empty_diff` (`BUG-0076`) waits deterministically on async diff load with zero flakiness; `.github/workflows/ci.yml`, `.github/workflows/cd.yml`, `Makefile`, and `Cargo.lock` have full Linux `gnu`/`musl`/MSRV `1.88` parity; upstream `.github/{FUNDING,stale}.yml` leftovers are removed.
-  - Steps: Exclude Tracker and Orrery Files From `tombi` · Fix the Empty-Diff Focus Test Race (`BUG-0076`) · Align Linux `ci.yml`, `cd.yml`, and `Cargo.lock` Parity · Remove Upstream `.github` Leftovers
 - **Phase 17 — Application security hardening (routine).** Goal: close every parked `P1`/`P2` security finding across `gitui`, `asyncgit`, and `git2-hooks` so untrusted repositories, symlinks, and CLI arguments cannot execute repo-local editors, escape containment, or inject flags/refs.
   - Done when: `asyncgit` provides a trusted global-only git config reader (`FEAT-0001`) and `ExternalEditorPopup` stops executing repo-local `core.editor` (`BUG-0025`); external editor target paths are canonicalized inside `work_dir`/`git_dir` and passed after `--` (`BUG-0026`); `COMMIT_EDITMSG` is created atomically (`0o600`, non-symlink, bounded read, RAII cleanup) in `git2-hooks` and commit flows (`BUG-0020`); `git2-hooks::create_hook` sets `0o700` via `std::fs` without `chmod` subprocesses or `.unwrap()` panics (`BUG-0021`); `pre-push` hook stdin validates ref names against whitespace/control injection (`BUG-0023`); `--theme` (`BUG-0030`) and `-d`/`-w` (`BUG-0035`) validate paths cleanly.
   - Steps: Trusted Global-Only Git Config Reader (`FEAT-0001`) · Stop Executing Repo-Local `core.editor` (`BUG-0025`) · Contain External Editor Target Paths and Pass `--` (`BUG-0026`) · Safe Atomic `COMMIT_EDITMSG` Handling (`BUG-0020`) · Safe `create_hook` Permissions Without `chmod` or Unwraps (`BUG-0021`) · Validate `pre-push` Hook Ref Names (`BUG-0023`) · Validate `--theme`, `-d`, and `-w` CLI Paths (`BUG-0030`, `BUG-0035`)
@@ -6796,6 +6802,265 @@ Tests:
 
 [POST_GATE]
 cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn spinner' src/ui/style.rs && grep -q 'fn t15f_spinner_cell_styled' src/spinner.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+## Phase 16: Linux CI/CD Stabilization
+
+### STEP 16A: Exclude Tracker and Orrery Files From `tombi`
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 16A: Exclude `.tracker/**` and `.orrery/**` from `tombi.toml` so `tombi format --check` ignores machine-generated tracker/orchestrator TOML files while enforcing `line-width = 220` across all project TOML files.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - tombi.toml
+READ_ONLY_REFS:
+  - tombi.toml:1-5 (current `[format.rules]` with `line-width = 220` and MSRV 1.88 comment)
+  - .github/workflows/ci.yml:111-119 (uses `tombi` `0.9.0` and runs `tombi format --check`)
+  - Makefile:47-48 (`sort` target runs `tombi format --check`)
+  - Locked Decisions (`tombi.toml`: `line-width = 220`, excluding `.tracker/**` and `.orrery/**`)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not alter `.tracker/**`, `.orrery/**`, `Cargo.toml`, or `deny.toml`. Do not add unknown Tombi keys (`tombi-config::Config` rejects unknown fields).
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: `tombi format --check` skips `.tracker/**` and `.orrery/**` and passes on the tracked repository while preserving the `line-width = 220` rule for MSRV 1.88 Cargo compatibility.
+
+Contract & Behavior:
+  1. `tombi.toml`: add a `[files]` table before `[format.rules]` (matching Tombi v0.9.0 schema key order) setting `exclude = [".orrery/**", ".tracker/**"]`.
+  2. Preserve the existing `[format.rules]` table with `line-width = 220` and its explanatory MSRV 1.88 inline-table comment.
+  3. Keep the file valid TOML 1.0 with LF line endings and a trailing newline, containing only the `[files]` and `[format.rules]` tables.
+
+Must still work:
+  - `[format.rules].line-width = 220` continues to keep single-line Cargo dependency inline tables compatible with Rust 1.88.
+  - All tracked project TOML files (`Cargo.toml`, member `Cargo.toml`s, `deny.toml`, `rustfmt.toml`, `rust-toolchain.toml`, `.clippy.toml`, `typos.toml`, `tombi.toml`) remain subject to `tombi format --check`.
+
+Drops: none
+
+Tests:
+  - Config verification (`POST_GATE` `python3` `tomllib` assertion): parses `tombi.toml` -> top-level keys are exactly `{"files", "format"}`, `files.exclude` equals `{".orrery/**", ".tracker/**"}`, and `format.rules."line-width"` equals `220`.
+  - Formatter verification (`POST_GATE`): runs `tombi format --check` whenever `tombi` is present on `PATH` (enforced in CI and on hosts with `tombi` installed).
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && python3 -c 'import tomllib; c = tomllib.load(open("tombi.toml", "rb")); assert set(c.keys()) == {"files", "format"}; assert set(c["files"]["exclude"]) == {".orrery/**", ".tracker/**"}; assert c["format"]["rules"]["line-width"] == 220' && { ! command -v tombi >/dev/null 2>&1 || tombi format --check; }
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 16B: Fix the Empty-Diff Focus Test Race (`BUG-0076`)
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 16B: Eliminate the background `AsyncDiff` timing race in `tabs::status::tests::t7j_focus_leaves_only_loaded_empty_diff` (`BUG-0076`) so focus-retention and loaded-empty return checks pass deterministically on every run.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - src/tabs/status.rs
+READ_ONLY_REFS:
+  - src/tabs/status.rs:341-368 (`Status::switch_focus`)
+  - src/tabs/status.rs:496-558 (`Status::update_diff`, `Status::request_diff`)
+  - src/tabs/status.rs:1076-1138 (`drain_pending`, `t7j_focus_leaves_only_loaded_empty_diff`)
+  - asyncgit/src/diff.rs:97-153 (`AsyncDiff::request` returns `Ok(None)` synchronously for a fresh `DiffParams` hash and `Ok(current.1.clone())` if the same hash was already requested and finished)
+  - src/components/diff.rs:160-223, 266-273 (`DiffComponent::clear`, `update`, `is_empty`, `is_loaded_empty`)
+  - neb: `BUG-0076`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not change production `Status` focus or diff-loading behavior. Do not weaken assertions, sleep to hide timing, or mark `t7j_focus_leaves_only_loaded_empty_diff` as `#[ignore]`.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: `t7j_focus_leaves_only_loaded_empty_diff` passes 100% deterministically regardless of rayon thread scheduling, proving both that focus stays on `Focus::Diff` while a diff is pending and that focus returns to the originating pane (`Focus::Stage` or `Focus::WorkDir`) once the loaded diff is empty or the file list is cleared.
+
+Contract & Behavior:
+  1. `src/tabs/status.rs` (`mod tests`, `t7j_focus_leaves_only_loaded_empty_diff`):
+     - Eliminate the race where `switch_focus(Focus::Stage|WorkDir)` triggers a background `AsyncDiff::request` for an item before `switch_focus(Focus::Diff)` requests the same `DiffParams` again (allowing the background worker to finish in between and return `Some(empty_diff)` instead of `None`).
+     - Ensure that for both `Focus::Stage` and `Focus::WorkDir`, entering `Focus::Diff` issues the first `AsyncDiff::request` for a fresh item (or otherwise guarantees `request_diff` receives `None` and sets `pending = true`), so `status.is_focus_on_diff()` is deterministically `true` immediately after `switch_focus(Focus::Diff)`.
+     - Verify BOTH ways an empty diff leaves `Focus::Diff`, for BOTH `Focus::Stage` and `Focus::WorkDir`:
+       a. Loaded empty diff: after waiting for the background worker (`drain_pending`) and calling `status.update_diff()`, focus leaves `Focus::Diff` and returns to the originating pane (`Focus::Stage` with `status.index.focused() == true`, or `Focus::WorkDir` with `status.index_wd.focused() == true`).
+       b. Cleared file list while pending: after entering `Focus::Diff` on a fresh pending item and clearing the originating list (`set_items(&[])` + `status.update_diff()`), focus leaves `Focus::Diff` and returns to the originating pane with that pane focused.
+     - Drain all pending background work before the test finishes and assert `!status.anything_pending()`.
+  2. `src/tabs/status.rs` (`mod tests`, `drain_pending`): ensure `drain_pending` asserts that `!status.anything_pending()` when exiting rather than silently breaking on timeout while background work is still pending.
+
+Must still work:
+  - Every other test in `src/tabs/status.rs` (`t7j_fetch_without_upstream`, `t7j_no_push_when_detached`, etc.) and all `Status` production focus/diff flows.
+
+Drops: none
+
+Tests:
+  - `t7j_focus_leaves_only_loaded_empty_diff` (`src/tabs/status.rs` `mod tests`): drives `Status::switch_focus` and `Status::update_diff` on synthetic `StatusItem`s for both `Focus::Stage` and `Focus::WorkDir` -> deterministically keeps `Focus::Diff` while pending, returns to `Focus::Stage`/`Focus::WorkDir` (with the originating list focused) after loaded empty diff (`drain_pending` + `update_diff`) and after clearing items (`set_items(&[])` + `update_diff`), and exits with `!status.anything_pending()`.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn t7j_focus_leaves_only_loaded_empty_diff' src/tabs/status.rs && for i in 1 2 3 4 5 6 7 8 9 10; do cargo test --locked --bin gitui tabs::status::tests::t7j_focus_leaves_only_loaded_empty_diff -- --exact || exit 1; done
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 16C: Update `url` Lockfile Dependency Past `RUSTSEC-2026-0592`
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 16C: Update `url` from `2.5.4` to `>= 2.5.9` (with its minimal compatible dependencies) in `Cargo.lock` so `cargo deny check` passes on `RUSTSEC-2026-0592` with zero new ignores and MSRV `1.88` intact.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - Cargo.lock
+READ_ONLY_REFS:
+  - deny.toml:1-73 (`multiple-versions = "deny"`, `unsound = "all"`, existing advisory ignores must not grow)
+  - asyncgit/Cargo.toml:36 (`url = "2.5"`)
+  - Cargo.toml:7 (`rust-version = "1.88"`)
+  - Local advisory check: `url 2.5.4` fails `RUSTSEC-2026-0592` (fixed in `>= 2.5.9`; requires `form_urlencoded >= 1.2.3`, `idna >= 1.1.0`, `percent-encoding >= 2.3.2`, all MSRV <= 1.63 and `MIT OR Apache-2.0`).
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not add any ignore to `deny.toml`. Do not run a broad recursive update that introduces duplicate crate versions (such as `syn` 2.x + 3.x) or raises any crate's `rust-version` above `1.88`.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: `Cargo.lock` resolves a single `url` package at version `>= 2.5.9` so `cargo deny check` passes with zero advisory, ban, license, or source failures while keeping MSRV `1.88` compatibility.
+
+Contract & Behavior:
+  1. `Cargo.lock`: perform a targeted lockfile update of `url` and its direct required minimum bumps (`form_urlencoded`, `idna`, `percent-encoding`) — using `--offline` if already cached, without `--recursive` — so `url` is `>= 2.5.9` (currently `2.5.9`) and no duplicate crate versions are introduced.
+  2. Every resolved package in `Cargo.lock` must continue to have `rust-version <= 1.88` (or unspecified) and pass `cargo deny --offline check` (`advisories`, `bans`, `licenses`, `sources`).
+
+Must still work:
+  - `cargo build --workspace --locked`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --locked`, and `cargo deny --offline check`.
+  - MSRV `1.88` lockfile compatibility (`Cargo.lock` `version = 4`, no package with `rust-version > 1.88`).
+
+Drops: none
+
+Tests:
+  - Lockfile & MSRV check (`POST_GATE` `python3` checks): `Cargo.lock` contains exactly one `url` entry with version `>= 2.5.9`; `cargo metadata --locked --format-version 1` reports zero packages with `rust_version > (1, 88)`.
+  - Supply-chain gate (`POST_GATE`): `cargo deny --offline check` exits `0` across advisories, bans, licenses, and sources.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && cargo deny --offline check && python3 -c 'import tomllib; vs = [p["version"] for p in tomllib.load(open("Cargo.lock", "rb"))["package"] if p["name"] == "url"]; assert len(vs) == 1 and tuple(int(x) for x in vs[0].split(".")[:3]) >= (2, 5, 9), vs' && cargo metadata --locked --format-version 1 | python3 -c 'import json, sys; bad = [(p["name"], p["version"], p["rust_version"]) for p in json.load(sys.stdin)["packages"] if p.get("rust_version") and tuple(int(x) for x in (p["rust_version"].split(".") + ["0"])[:2]) > (1, 88)]; assert not bad, bad'
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 16D: Align Linux `ci.yml`, `cd.yml`, and `Makefile` Parity
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 16D: Align `.github/workflows/ci.yml`, `.github/workflows/cd.yml`, and `Makefile` so Linux `gnu`, `x86_64-unknown-linux-musl`, MSRV `1.88`, and `rust-toolchain.toml` (`1.99.1`) lint/release gates match consistently with `--locked` enforcement and binary smoke checks.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - .github/workflows/ci.yml
+  - .github/workflows/cd.yml
+  - Makefile
+READ_ONLY_REFS:
+  - .github/workflows/ci.yml:1-127
+  - .github/workflows/cd.yml:1-51
+  - Makefile:1-60
+  - rust-toolchain.toml:1-4 (`channel = "1.99.1"`)
+  - Locked Decisions (Linux-first CI/CD: `ubuntu-latest`, `stable` + MSRV `1.88`, `x86_64-unknown-linux-musl`, `fmt`, `clippy`, `tombi`, `cargo-deny`)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not add macOS or Windows jobs (deferred to Phase 22 per D38). Do not alter release artifact naming (`gitui-linux-x86_64.tar.gz`), tag trigger (`*`), or `rust-toolchain.toml`.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: Linux CI, CD release, and local `Makefile` targets execute the same locked build, clippy, musl test, and binary smoke checks without target or toolchain mismatches.
+
+Contract & Behavior:
+  1. `.github/workflows/ci.yml`:
+     - `build` job (`matrix.rust: [stable, "1.88"]`):
+       - Pass `--locked` to clippy: `cargo clippy --workspace --all-targets --locked -- -D warnings`.
+       - Smoke-test the release binary (`./target/release/gitui --version`) after `cargo build --release --locked`.
+     - `build-linux-musl` job:
+       - Build the full workspace in debug mode: `cargo build --workspace --target x86_64-unknown-linux-musl --locked` followed by `./target/x86_64-unknown-linux-musl/debug/gitui --version`.
+       - Keep release build (`cargo build --release --target x86_64-unknown-linux-musl --locked`), `./target/x86_64-unknown-linux-musl/release/gitui --version`, size check, and `cargo test --workspace --target x86_64-unknown-linux-musl --locked`.
+     - `linting` job:
+       - Install Rust `1.99.1` via `uses: dtolnay/rust-toolchain@master` with `with: toolchain: "1.99.1"` and `components: rustfmt` (matching the `build` job's action form and `rust-toolchain.toml` without depending on a `1.99.1` action branch).
+       - Keep `cargo fmt --all -- --check`, `tombi` `0.9.0` (`tombi format --check`), and `cargo-deny@0.20.2` (`cargo deny check`).
+  2. `.github/workflows/cd.yml`:
+     - `release` job:
+       - Test the actual release target (`x86_64-unknown-linux-musl`) via `cargo test --workspace --target x86_64-unknown-linux-musl --locked` instead of testing the host `gnu` target.
+       - After `make release-linux-musl`, smoke-test `./target/x86_64-unknown-linux-musl/release/gitui --version` and list `./release/gitui-linux-x86_64.tar.gz` before publishing the GitHub Release.
+     - Keep `GITUI_RELEASE: 1`, `extract-release-notes@v2`, `softprops/action-gh-release@v2`, and `./release/*.tar.gz`.
+  3. `Makefile`:
+     - `build-linux-musl-debug`: update to `cargo build --workspace --target=x86_64-unknown-linux-musl --locked`.
+     - `clippy`: update to `cargo clippy --workspace --all-targets --locked -- -D warnings`.
+     - Preserve tab indentation for all recipe lines and keep all existing `.PHONY` targets intact.
+  4. Valid 2-space YAML in both workflow files with LF line endings and trailing newlines.
+
+Must still work:
+  - `make fmt`, `make clippy`, `make test`, `make deny`, `make build-release`, `make release-linux-musl`, `make test-linux-musl`, and `make sort`.
+  - GitHub Actions matrix triggers (`push`/`pull_request` on `master` in `ci.yml`, `push.tags: ["*"]` in `cd.yml`) and `Swatinem/rust-cache@v2` keys.
+
+Drops: none
+
+Tests:
+  - YAML & Makefile static validation (`POST_GATE`): parses `.github/workflows/ci.yml` and `.github/workflows/cd.yml` via `PyYAML` (guarded for container environments without PyYAML), verifies `make -n clippy build-linux-musl-debug release-linux-musl test-linux-musl` succeeds cleanly, and checks exact locked/musl/toolchain commands in all three files.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && { ! python3 -c 'import yaml' 2>/dev/null || python3 -c 'import yaml; [yaml.safe_load(open(f)) for f in (".github/workflows/ci.yml", ".github/workflows/cd.yml")]'; } && make -n clippy build-linux-musl-debug release-linux-musl test-linux-musl >/dev/null && grep -qF 'cargo clippy --workspace --all-targets --locked -- -D warnings' .github/workflows/ci.yml && grep -qF './target/release/gitui --version' .github/workflows/ci.yml && grep -qF 'cargo build --workspace --target x86_64-unknown-linux-musl --locked' .github/workflows/ci.yml && grep -qF 'toolchain: "1.99.1"' .github/workflows/ci.yml && grep -qF 'cargo test --workspace --target x86_64-unknown-linux-musl --locked' .github/workflows/cd.yml && grep -qF './target/x86_64-unknown-linux-musl/release/gitui --version' .github/workflows/cd.yml && grep -qF 'cargo build --workspace --target=x86_64-unknown-linux-musl --locked' Makefile && grep -qF 'cargo clippy --workspace --all-targets --locked -- -D warnings' Makefile
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 16E: Remove Upstream `.github` Leftovers
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 16E: Delete upstream-only `.github/FUNDING.yml` and `.github/stale.yml` so the fork repository carries no upstream sponsorship links or stale-issue automation.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - .github/FUNDING.yml
+  - .github/stale.yml
+READ_ONLY_REFS:
+  - .github/FUNDING.yml:1 (`github: extrawurst`)
+  - .github/stale.yml:1-18 (upstream stale-issue bot configuration)
+  - Locked Decisions (`Upstream-only workflows (nightly.yml, brew.yml, FUNDING.yml, stale.yml) stay removed.`)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Keep `.github/dependabot.yml`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`, and `.github/workflows/{ci,cd}.yml` untouched.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: `.github/FUNDING.yml` and `.github/stale.yml` are removed from the repository tree.
+
+Contract & Behavior:
+  1. Delete `.github/FUNDING.yml`.
+  2. Delete `.github/stale.yml`.
+
+Must still work:
+  - `.github/dependabot.yml`, `.github/workflows/ci.yml`, `.github/workflows/cd.yml`, `.github/ISSUE_TEMPLATE/`, and `.github/PULL_REQUEST_TEMPLATE.md` remain intact.
+
+Drops: upstream GitHub sponsor config (`.github/FUNDING.yml` pointing to `extrawurst`) and upstream stale-issue bot config (`.github/stale.yml`) (locked in D35 / Locked Decisions).
+
+Tests:
+  - File removal check (`POST_GATE`): `test ! -e .github/FUNDING.yml && test ! -e .github/stale.yml` confirms both files are deleted while the workspace base gate remains green.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && test ! -e .github/FUNDING.yml && test ! -e .github/stale.yml
 
 [HALT_INVARIANT]
 Halt immediately after POST_GATE exits 0 and report verification status.
