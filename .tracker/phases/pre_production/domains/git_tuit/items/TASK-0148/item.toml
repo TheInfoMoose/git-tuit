@@ -4,17 +4,22 @@ schema_version = 2
 id = "TASK-0148"
 type = "task"
 title = "Fix the Empty-Diff Focus Test Race (BUG-0076)"
-status = "open"
+status = "closed"
 severity = "medium"
 scope_ref = "git_tuit"
 created_at = "2026-12-02T00:17:38Z"
-updated_at = "2026-12-02T00:17:38Z"
+updated_at = "2026-12-02T01:38:05Z"
 source_ref = "STEP 16B"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 3
 iteration_count = 1
+last_timer_session = "TASK-0148@2026-12-02T01:34:23Z"
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-02"
+commit = "31b0c718"
+summary = "STEP 16B: Fix the Empty-Diff Focus Test Race (`BUG-0076`) (phased check PASS)"

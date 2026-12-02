@@ -1476,7 +1476,7 @@ created_at = "2026-12-02T00:17:38Z"
 [[items.tasks]]
 id = "TASK-0148"
 title = "Fix the Empty-Diff Focus Test Race (BUG-0076)"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T00:17:38Z"
 
