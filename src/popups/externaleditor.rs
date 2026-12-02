@@ -10,7 +10,9 @@ use crate::{
 };
 use anyhow::{anyhow, bail, Result};
 use asyncgit::sync::{
-	get_config_string, utils::repo_work_dir, RepoPath,
+	get_global_config_string,
+	utils::{repo_dir, repo_work_dir},
+	RepoPath,
 };
 use crossterm::{
 	event::Event,
@@ -24,7 +26,13 @@ use ratatui::{
 	Frame,
 };
 use scopeguard::defer;
-use std::{env, io, path::Path, process::Command};
+use std::{
+	env,
+	ffi::{OsStr, OsString},
+	io,
+	path::{Path, PathBuf},
+	process::Command,
+};
 
 ///
 pub struct ExternalEditorPopup {
@@ -49,16 +57,18 @@ impl ExternalEditorPopup {
 		path: &Path,
 	) -> Result<()> {
 		let work_dir = repo_work_dir(repo)?;
+		let git_dir = repo_dir(repo)?;
+		let canonical_target = resolve_contained_target(
+			Path::new(&work_dir),
+			&git_dir,
+			path,
+		)?;
 
-		let path = if path.is_relative() {
-			Path::new(&work_dir).join(path)
-		} else {
-			path.into()
-		};
-
-		if !path.exists() {
-			bail!("file not found: {path:?}");
-		}
+		let editor = select_editor_with(
+			|key| env::var(key).ok(),
+			|| get_global_config_string("core.editor").ok().flatten(),
+		);
+		validate_editor_command(&editor)?;
 
 		io::stdout().execute(LeaveAlternateScreen)?;
 		defer! {
@@ -67,64 +77,66 @@ impl ExternalEditorPopup {
 			}
 		}
 
-		let environment_options = ["GIT_EDITOR", "VISUAL", "EDITOR"];
-
-		let editor = env::var(environment_options[0])
-			.ok()
-			.or_else(|| {
-				get_config_string(repo, "core.editor").ok()?
-			})
-			.or_else(|| env::var(environment_options[1]).ok())
-			.or_else(|| env::var(environment_options[2]).ok())
-			.unwrap_or_else(|| String::from("vi"));
-
 		#[cfg(unix)]
 		{
-			if editor.trim().is_empty() {
-				bail!(
-					"editor env variable found empty: {}",
-					environment_options.join(" or ")
-				);
-			}
-			run_editor(&editor, Path::new(&work_dir), &path)?;
+			run_editor(
+				&editor,
+				Path::new(&work_dir),
+				&canonical_target,
+			)?;
 		}
 
 		#[cfg(not(unix))]
 		{
-			// TODO: proper handling arguments containing whitespaces
-			// This does not do the right thing if the input is `editor --something "with spaces"`
+			let sanitized_path =
+				sanitize_path(env::var_os("PATH").as_deref())?;
+			let trimmed = editor.trim();
+			let mut echars = trimmed.chars().peekable();
 
-			// deal with "editor name with spaces" p1 p2 p3
-			// and with "editor_no_spaces" p1 p2 p3
-			// does not address spaces in pn
-			let mut echars = editor.chars().peekable();
+			let first_char = *echars
+				.peek()
+				.ok_or_else(|| anyhow!("editor command is empty"))?;
+			let command: String =
+				if first_char == '\"' || first_char == '\'' {
+					let quote = first_char;
+					echars
+						.by_ref()
+						.skip(1)
+						.take_while(|c| *c != quote)
+						.collect()
+				} else {
+					echars
+						.by_ref()
+						.take_while(|c| !c.is_whitespace())
+						.collect()
+				};
 
-			let first_char = *echars.peek().ok_or_else(|| {
-				anyhow!(
-					"editor env variable found empty: {}",
-					environment_options.join(" or ")
-				)
-			})?;
-			let command: String = if first_char == '\"' {
-				echars
-					.by_ref()
-					.skip(1)
-					.take_while(|c| *c != '\"')
-					.collect()
-			} else {
-				echars.by_ref().take_while(|c| *c != ' ').collect()
-			};
+			validate_editor_executable(&command)?;
+
+			let resolved_command =
+				if Path::new(&command).is_absolute() {
+					PathBuf::from(&command)
+				} else {
+					which::which_in(
+						&command,
+						Some(&sanitized_path),
+						&work_dir,
+					)
+					.map_err(|e| anyhow!("\"{command}\": {e}"))?
+				};
 
 			let remainder_str = echars.collect::<String>();
 			let remainder = remainder_str.split_whitespace();
 
-			let mut args: Vec<&std::ffi::OsStr> =
-				remainder.map(std::ffi::OsStr::new).collect();
+			let mut args: Vec<&OsStr> =
+				remainder.map(OsStr::new).collect();
 
-			args.push(path.as_os_str());
+			args.push(OsStr::new("--"));
+			args.push(canonical_target.as_os_str());
 
-			let status = Command::new(command.clone())
-				.current_dir(work_dir)
+			let status = Command::new(&resolved_command)
+				.current_dir(&work_dir)
+				.env("PATH", &sanitized_path)
 				.args(args)
 				.status()
 				.map_err(|e| anyhow!("\"{command}\": {e}"))?;
@@ -137,17 +149,146 @@ impl ExternalEditorPopup {
 	}
 }
 
+fn non_empty_trimmed(value: Option<String>) -> Option<String> {
+	value.filter(|v| !v.trim().is_empty())
+}
+
+fn select_editor_with<FEnv, FCfg>(
+	mut get_env: FEnv,
+	get_global_editor: FCfg,
+) -> String
+where
+	FEnv: FnMut(&str) -> Option<String>,
+	FCfg: FnOnce() -> Option<String>,
+{
+	non_empty_trimmed(get_env("GIT_EDITOR"))
+		.or_else(|| non_empty_trimmed(get_global_editor()))
+		.or_else(|| non_empty_trimmed(get_env("VISUAL")))
+		.or_else(|| non_empty_trimmed(get_env("EDITOR")))
+		.unwrap_or_else(|| String::from("vi"))
+}
+
+fn extract_editor_executable(editor: &str) -> Result<&str> {
+	let trimmed = editor.trim();
+	if trimmed.is_empty() {
+		bail!("editor command is empty");
+	}
+
+	if let Some(quote) =
+		trimmed.chars().next().filter(|c| *c == '\'' || *c == '\"')
+	{
+		let rest = &trimmed[quote.len_utf8()..];
+		let end = rest.find(quote).ok_or_else(|| {
+			anyhow!("editor command has unclosed quote")
+		})?;
+		Ok(&rest[..end])
+	} else {
+		trimmed
+			.split_whitespace()
+			.next()
+			.ok_or_else(|| anyhow!("editor command is empty"))
+	}
+}
+
+fn validate_editor_executable(exe: &str) -> Result<()> {
+	if exe.trim().is_empty() {
+		bail!("editor executable is empty");
+	}
+	if exe.contains('\0') {
+		bail!("editor executable contains NUL byte");
+	}
+	if Path::new(exe)
+		.components()
+		.any(|c| matches!(c, std::path::Component::ParentDir))
+		|| exe.split(['/', '\\']).any(|seg| seg == "..")
+	{
+		bail!("editor executable must not contain '..': {exe}");
+	}
+	if !Path::new(exe).is_absolute()
+		&& (exe.contains('/') || exe.contains('\\'))
+	{
+		bail!("editor executable must not be a relative path: {exe}");
+	}
+	Ok(())
+}
+
+fn validate_editor_command(editor: &str) -> Result<()> {
+	if editor.trim().is_empty() {
+		bail!("editor command is empty");
+	}
+	if editor.contains('\0') {
+		bail!("editor command contains NUL byte");
+	}
+	let exe = extract_editor_executable(editor)?;
+	validate_editor_executable(exe)
+}
+
+fn sanitize_path(raw_path: Option<&OsStr>) -> Result<OsString> {
+	let Some(raw) = raw_path else {
+		return Ok(OsString::new());
+	};
+	let dirs = env::split_paths(raw)
+		.filter(|p| !p.as_os_str().is_empty() && p.is_absolute());
+	env::join_paths(dirs)
+		.map_err(|e| anyhow!("failed to sanitize PATH: {e}"))
+}
+
+fn resolve_contained_target(
+	work_dir: &Path,
+	git_dir: &Path,
+	path: &Path,
+) -> Result<PathBuf> {
+	let candidate = if path.is_relative() {
+		work_dir.join(path)
+	} else {
+		path.to_path_buf()
+	};
+
+	let canonical_work_dir = std::fs::canonicalize(work_dir)
+		.map_err(|e| anyhow!("invalid work_dir {work_dir:?}: {e}"))?;
+	let canonical_git_dir = std::fs::canonicalize(git_dir)
+		.map_err(|e| anyhow!("invalid git_dir {git_dir:?}: {e}"))?;
+	let canonical_target = std::fs::canonicalize(&candidate)
+		.map_err(|e| {
+			anyhow!("file not found: {candidate:?} ({e})")
+		})?;
+
+	if !std::fs::metadata(&canonical_target)?.is_file() {
+		bail!("target is not a regular file: {canonical_target:?}");
+	}
+
+	if !canonical_target.starts_with(&canonical_work_dir)
+		&& !canonical_target.starts_with(&canonical_git_dir)
+	{
+		bail!(
+			"target path escapes repository roots: {canonical_target:?}"
+		);
+	}
+
+	Ok(canonical_target)
+}
+
 #[cfg(unix)]
-fn run_editor(
+fn run_editor_with_path(
 	editor: &str,
 	work_dir: &Path,
 	path: &Path,
+	raw_path: Option<&OsStr>,
 ) -> Result<()> {
-	let status = Command::new("sh")
+	validate_editor_command(editor)?;
+	let sanitized_path = sanitize_path(raw_path)?;
+	let sh = which::which_in("sh", Some(&sanitized_path), work_dir)
+		.map_err(|e| {
+		anyhow!("failed to locate sh in sanitized PATH: {e}")
+	})?;
+
+	let status = Command::new(sh)
 		.current_dir(work_dir)
+		.env("PATH", &sanitized_path)
 		.arg("-c")
 		.arg(format!("{editor} \"$@\""))
 		.arg(editor)
+		.arg("--")
 		.arg(path)
 		.status()
 		.map_err(|e| anyhow!("\"{editor}\": {e}"))?;
@@ -155,6 +296,20 @@ fn run_editor(
 		bail!("editor \"{editor}\" exited with {status}");
 	}
 	Ok(())
+}
+
+#[cfg(unix)]
+fn run_editor(
+	editor: &str,
+	work_dir: &Path,
+	path: &Path,
+) -> Result<()> {
+	run_editor_with_path(
+		editor,
+		work_dir,
+		path,
+		env::var_os("PATH").as_deref(),
+	)
 }
 
 impl DrawableComponent for ExternalEditorPopup {
@@ -231,8 +386,16 @@ impl Component for ExternalEditorPopup {
 
 #[cfg(test)]
 mod tests {
+	use super::{
+		resolve_contained_target, sanitize_path, select_editor_with,
+		validate_editor_command,
+	};
 	#[cfg(unix)]
-	use super::run_editor;
+	use super::{run_editor, run_editor_with_path};
+	use asyncgit::sync::{
+		get_config_string, get_global_config_string, RepoPath,
+	};
+	use std::path::Path;
 
 	#[cfg(unix)]
 	#[test]
@@ -241,7 +404,7 @@ mod tests {
 		let file = dir.path().join("msg.txt");
 		std::fs::write(&file, "").unwrap();
 		run_editor(
-			"sh -c 'printf edited > \"$1\"' sh",
+			"sh -c 'printf edited > \"$2\"' sh",
 			dir.path(),
 			&file,
 		)
@@ -256,5 +419,288 @@ mod tests {
 		let file = dir.path().join("msg.txt");
 		std::fs::write(&file, "").unwrap();
 		assert!(run_editor("false", dir.path(), &file).is_err());
+	}
+
+	#[test]
+	fn t17b_editor_selection_ignores_repo_local_and_empty_env() {
+		let (_td, repo) = git2_testing::repo_init();
+		let local_editor = "evil-repo-local-editor-t17b";
+		repo.config()
+			.unwrap()
+			.set_str("core.editor", local_editor)
+			.unwrap();
+
+		let rpath: RepoPath =
+			repo.path().as_os_str().to_str().unwrap().into();
+		assert_eq!(
+			get_config_string(&rpath, "core.editor").unwrap(),
+			Some(local_editor.to_string())
+		);
+
+		let selected_from_global = select_editor_with(
+			|_| None,
+			|| get_global_config_string("core.editor").ok().flatten(),
+		);
+		assert_ne!(selected_from_global, local_editor);
+
+		// GIT_EDITOR wins when non-empty
+		assert_eq!(
+			select_editor_with(
+				|key| match key {
+					"GIT_EDITOR" => Some("git-ed".into()),
+					"VISUAL" => Some("vis-ed".into()),
+					"EDITOR" => Some("ed".into()),
+					_ => None,
+				},
+				|| Some("global-ed".into()),
+			),
+			"git-ed"
+		);
+
+		// Empty/whitespace GIT_EDITOR falls through to global core.editor
+		assert_eq!(
+			select_editor_with(
+				|key| match key {
+					"GIT_EDITOR" => Some("   ".into()),
+					"VISUAL" => Some("vis-ed".into()),
+					"EDITOR" => Some("ed".into()),
+					_ => None,
+				},
+				|| Some("global-ed".into()),
+			),
+			"global-ed"
+		);
+
+		// Empty GIT_EDITOR and whitespace global core.editor fall through to VISUAL
+		assert_eq!(
+			select_editor_with(
+				|key| match key {
+					"GIT_EDITOR" => Some(String::new()),
+					"VISUAL" => Some("vis-ed".into()),
+					"EDITOR" => Some("ed".into()),
+					_ => None,
+				},
+				|| Some(" \t ".into()),
+			),
+			"vis-ed"
+		);
+
+		// Empty VISUAL falls through to EDITOR
+		assert_eq!(
+			select_editor_with(
+				|key| match key {
+					"VISUAL" => Some(String::new()),
+					"EDITOR" => Some("ed".into()),
+					_ => None,
+				},
+				|| None,
+			),
+			"ed"
+		);
+
+		// All empty/unset fall through to "vi"
+		assert_eq!(
+			select_editor_with(
+				|key| match key {
+					"GIT_EDITOR" => Some(String::new()),
+					"VISUAL" => Some("  ".into()),
+					"EDITOR" => Some("\t".into()),
+					_ => None,
+				},
+				|| Some(String::new()),
+			),
+			"vi"
+		);
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t17b_editor_rejects_relative_path_and_cwd_hijack() {
+		use std::ffi::OsString;
+		use std::os::unix::fs::PermissionsExt;
+
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("msg.txt");
+		let marker = dir.path().join("ran.marker");
+		std::fs::write(&file, "").unwrap();
+
+		let fake_editor = dir.path().join("fake_editor");
+		std::fs::write(
+			&fake_editor,
+			format!(
+				"#!/bin/sh\nprintf pwned > '{}'\n",
+				marker.display()
+			),
+		)
+		.unwrap();
+		let mut perms =
+			std::fs::metadata(&fake_editor).unwrap().permissions();
+		perms.set_mode(0o755);
+		std::fs::set_permissions(&fake_editor, perms).unwrap();
+
+		// Relative and traversal editor executables are rejected before spawn
+		for bad in [
+			"./fake_editor",
+			"../fake_editor",
+			"bin/fake_editor",
+			"'./fake_editor' --flag",
+			"\"./fake_editor\" --flag",
+			"vi\0",
+			"   ",
+		] {
+			assert!(
+				validate_editor_command(bad).is_err(),
+				"expected rejection for {bad:?}"
+			);
+			assert!(
+				run_editor(bad, dir.path(), &file).is_err(),
+				"expected run_editor error for {bad:?}"
+			);
+		}
+		assert!(!marker.exists());
+
+		// Sanitized PATH drops '.', empty segments, and relative paths
+		let base_path = std::env::var_os("PATH")
+			.unwrap_or_else(|| OsString::from("/usr/bin:/bin"));
+		let mut poisoned_path = OsString::from(".:relative::");
+		poisoned_path.push(&base_path);
+
+		let sanitized = sanitize_path(Some(&poisoned_path)).unwrap();
+		for p in std::env::split_paths(&sanitized) {
+			assert!(
+				p.is_absolute(),
+				"non-absolute PATH entry: {p:?}"
+			);
+		}
+
+		// Bare fake_editor with '.' and relative dir in PATH fails without executing work_dir/fake_editor
+		let err = run_editor_with_path(
+			"fake_editor",
+			dir.path(),
+			&file,
+			Some(&poisoned_path),
+		);
+		assert!(err.is_err());
+		assert!(!marker.exists());
+	}
+
+	#[test]
+	fn t17b_target_path_containment() {
+		let (_td, repo) = git2_testing::repo_init();
+		let work_dir = repo.workdir().unwrap();
+		let git_dir = repo.path();
+
+		let work_file = work_dir.join("notes.txt");
+		std::fs::write(&work_file, "hello").unwrap();
+
+		let commit_msg = git_dir.join("COMMIT_EDITMSG");
+		std::fs::write(&commit_msg, "msg").unwrap();
+
+		let subdir = work_dir.join("subdir");
+		std::fs::create_dir(&subdir).unwrap();
+
+		let outside = tempfile::tempdir().unwrap();
+		let outside_file = outside.path().join("outside.txt");
+		std::fs::write(&outside_file, "secret").unwrap();
+
+		// Regular file in work_dir accepted (relative and absolute)
+		let expected_work =
+			std::fs::canonicalize(&work_file).unwrap();
+		assert_eq!(
+			resolve_contained_target(
+				work_dir,
+				git_dir,
+				Path::new("notes.txt")
+			)
+			.unwrap(),
+			expected_work
+		);
+
+		// COMMIT_EDITMSG in git_dir accepted
+		let expected_commit =
+			std::fs::canonicalize(&commit_msg).unwrap();
+		assert_eq!(
+			resolve_contained_target(work_dir, git_dir, &commit_msg)
+				.unwrap(),
+			expected_commit
+		);
+
+		// External file rejected
+		assert!(resolve_contained_target(
+			work_dir,
+			git_dir,
+			&outside_file
+		)
+		.is_err());
+
+		// '..' traversal escaping work_dir rejected
+		let outside_name = outside.path().file_name().unwrap();
+		let traversal =
+			Path::new("..").join(outside_name).join("outside.txt");
+		assert!(resolve_contained_target(
+			work_dir, git_dir, &traversal
+		)
+		.is_err());
+
+		// Nonexistent file rejected
+		assert!(resolve_contained_target(
+			work_dir,
+			git_dir,
+			Path::new("missing.txt")
+		)
+		.is_err());
+
+		// Directory rejected
+		assert!(resolve_contained_target(work_dir, git_dir, &subdir)
+			.is_err());
+
+		#[cfg(unix)]
+		{
+			use std::os::unix::fs::symlink;
+
+			let escaping_link = work_dir.join("escape_link");
+			symlink(&outside_file, &escaping_link).unwrap();
+			assert!(resolve_contained_target(
+				work_dir,
+				git_dir,
+				&escaping_link
+			)
+			.is_err());
+
+			let in_repo_link = work_dir.join("in_repo_link");
+			symlink(&work_file, &in_repo_link).unwrap();
+			assert_eq!(
+				resolve_contained_target(
+					work_dir,
+					git_dir,
+					&in_repo_link
+				)
+				.unwrap(),
+				expected_work
+			);
+		}
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t17b_run_editor_passes_option_terminator() {
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("msg.txt");
+		let args_file = dir.path().join("args.txt");
+		std::fs::write(&file, "").unwrap();
+
+		run_editor(
+			"sh -c 'printf \"%s\\n%s\" \"$1\" \"$2\" > args.txt && printf edited > \"$2\"' sh",
+			dir.path(),
+			&file,
+		)
+		.unwrap();
+
+		let captured = std::fs::read_to_string(&args_file).unwrap();
+		let lines: Vec<&str> = captured.lines().collect();
+		assert_eq!(lines.len(), 2);
+		assert_eq!(lines[0], "--");
+		assert_eq!(lines[1], file.to_string_lossy());
+		assert_eq!(std::fs::read_to_string(&file).unwrap(), "edited");
 	}
 }
