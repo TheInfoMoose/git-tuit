@@ -9,7 +9,7 @@ use simplelog::{Config, LevelFilter, WriteLogger};
 use std::{
 	env,
 	fs::{self, File},
-	path::{Path, PathBuf},
+	path::{Component, Path, PathBuf},
 };
 
 const BUG_REPORT_FLAG_ID: &str = "bugreport";
@@ -51,35 +51,29 @@ pub fn process_cmdline() -> Result<CliArgs> {
 
 	let workdir = arg_matches
 		.get_one::<String>(WORKDIR_FLAG_ID)
-		.map(PathBuf::from);
-	let gitdir =
-		arg_matches.get_one::<String>(GIT_DIR_FLAG_ID).map_or_else(
-			|| PathBuf::from(DEFAULT_GIT_DIR),
-			PathBuf::from,
-		);
+		.map(String::as_str);
+	let gitdir = arg_matches
+		.get_one::<String>(GIT_DIR_FLAG_ID)
+		.map(String::as_str);
 
 	let select_file = arg_matches
 		.get_one::<String>(FILE_FLAG_ID)
 		.map(PathBuf::from);
 
-	let repo_path = if let Some(w) = workdir {
-		RepoPath::Workdir { gitdir, workdir: w }
-	} else {
-		RepoPath::Path(gitdir)
-	};
+	let repo_path = resolve_repo_path(gitdir, workdir)?;
 
-	let arg_theme = arg_matches
+	let raw_theme = arg_matches
 		.get_one::<String>(THEME_FLAG_ID)
-		.map_or_else(|| PathBuf::from(DEFAULT_THEME), PathBuf::from);
+		.map_or(DEFAULT_THEME, String::as_str);
 
 	let confpath = get_app_config_path()?;
+	let theme = resolve_theme_path(&confpath, raw_theme)?;
 	fs::create_dir_all(&confpath).with_context(|| {
 		format!(
 			"failed to create config directory: {}",
 			confpath.display()
 		)
 	})?;
-	let theme = confpath.join(arg_theme);
 
 	let notify_watcher: bool =
 		*arg_matches.get_one(WATCHER_FLAG_ID).unwrap_or(&false);
@@ -100,6 +94,78 @@ pub fn process_cmdline() -> Result<CliArgs> {
 		key_bindings_path,
 		key_symbols_path,
 	})
+}
+
+fn resolve_theme_path(
+	confpath: &Path,
+	raw_theme: &str,
+) -> Result<PathBuf> {
+	if raw_theme.is_empty()
+		|| raw_theme.contains('\0')
+		|| raw_theme.contains('/')
+		|| raw_theme.contains('\\')
+	{
+		bail!(
+			"invalid theme filename (must be a single filename inside config directory): {raw_theme:?}"
+		);
+	}
+
+	let mut components = Path::new(raw_theme).components();
+	match (components.next(), components.next()) {
+		(Some(Component::Normal(_)), None) => {
+			Ok(confpath.join(raw_theme))
+		}
+		_ => bail!(
+			"invalid theme filename (must be a single filename inside config directory): {raw_theme:?}"
+		),
+	}
+}
+
+fn resolve_repo_path(
+	gitdir: Option<&str>,
+	workdir: Option<&str>,
+) -> Result<RepoPath> {
+	let gitdir = match gitdir {
+		None => PathBuf::from(DEFAULT_GIT_DIR),
+		Some(raw) => {
+			if raw.is_empty() || raw.contains('\0') {
+				bail!("invalid git directory path: {raw:?}");
+			}
+			PathBuf::from(raw)
+		}
+	};
+
+	if let Some(raw) = workdir {
+		if raw.is_empty() || raw.contains('\0') {
+			bail!("invalid working directory path: {raw:?}");
+		}
+		let path = PathBuf::from(raw);
+		let metadata = fs::metadata(&path).with_context(|| {
+			format!(
+				"invalid working directory (path does not exist or cannot be accessed): {}",
+				path.display()
+			)
+		})?;
+		if !metadata.is_dir() {
+			bail!(
+				"invalid working directory (not a directory): {}",
+				path.display()
+			);
+		}
+		let canonical_workdir = fs::canonicalize(&path)
+			.with_context(|| {
+				format!(
+					"failed to canonicalize working directory: {}",
+					path.display()
+				)
+			})?;
+		Ok(RepoPath::Workdir {
+			gitdir,
+			workdir: canonical_workdir,
+		})
+	} else {
+		Ok(RepoPath::Path(gitdir))
+	}
 }
 
 fn app() -> ClapApp {
@@ -311,5 +377,116 @@ mod tests {
 			fs::metadata(&path).unwrap().permissions().mode() & 0o777,
 			0o600
 		);
+	}
+
+	#[test]
+	fn t17f_theme_rejects_traversal_and_accepts_filename() {
+		let confpath = Path::new("/tmp/gitui-test-config");
+
+		assert_eq!(
+			resolve_theme_path(confpath, "theme.ron").unwrap(),
+			confpath.join("theme.ron")
+		);
+		assert_eq!(
+			resolve_theme_path(confpath, "amber.ron").unwrap(),
+			confpath.join("amber.ron")
+		);
+
+		for invalid in [
+			"",
+			".",
+			"..",
+			"../evil.ron",
+			"sub/theme.ron",
+			"sub\\theme.ron",
+			"/etc/passwd",
+			"bad\0.ron",
+		] {
+			assert!(
+				resolve_theme_path(confpath, invalid).is_err(),
+				"expected error for theme {invalid:?}"
+			);
+		}
+
+		let matches = app()
+			.try_get_matches_from(["gitui", "-t", "../evil.ron"])
+			.unwrap();
+		let parsed = matches
+			.get_one::<String>(THEME_FLAG_ID)
+			.map(String::as_str)
+			.unwrap();
+		assert!(resolve_theme_path(confpath, parsed).is_err());
+	}
+
+	#[test]
+	fn t17f_repo_path_validates_gitdir_and_canonicalizes_workdir() {
+		let default_repo = resolve_repo_path(None, None).unwrap();
+		assert!(matches!(
+			default_repo,
+			RepoPath::Path(ref p) if p == Path::new(".")
+		));
+
+		for invalid in ["", "bad\0dir"] {
+			assert!(resolve_repo_path(Some(invalid), None).is_err());
+			assert!(resolve_repo_path(None, Some(invalid)).is_err());
+		}
+
+		let dir = tempfile::tempdir().unwrap();
+		let nonexistent = dir.path().join("does-not-exist");
+		assert!(resolve_repo_path(
+			None,
+			Some(nonexistent.to_str().unwrap())
+		)
+		.is_err());
+
+		let regular_file = dir.path().join("file.txt");
+		fs::write(&regular_file, "data").unwrap();
+		assert!(resolve_repo_path(
+			None,
+			Some(regular_file.to_str().unwrap())
+		)
+		.is_err());
+
+		let real_workdir = dir.path().join("work");
+		fs::create_dir(&real_workdir).unwrap();
+		let expected_canonical =
+			fs::canonicalize(&real_workdir).unwrap();
+
+		let dotdot_workdir = real_workdir.join("..").join("work");
+		let resolved = resolve_repo_path(
+			Some("/tmp/repo.git"),
+			Some(dotdot_workdir.to_str().unwrap()),
+		)
+		.unwrap();
+		match resolved {
+			RepoPath::Workdir { gitdir, workdir } => {
+				assert_eq!(gitdir, PathBuf::from("/tmp/repo.git"));
+				assert_eq!(workdir, expected_canonical);
+			}
+			RepoPath::Path(_) => {
+				panic!("expected RepoPath::Workdir");
+			}
+		}
+
+		#[cfg(unix)]
+		{
+			let link_workdir = dir.path().join("work-link");
+			std::os::unix::fs::symlink(&real_workdir, &link_workdir)
+				.unwrap();
+			let resolved_link = resolve_repo_path(
+				None,
+				Some(link_workdir.to_str().unwrap()),
+			)
+			.unwrap();
+			match resolved_link {
+				RepoPath::Workdir { gitdir, workdir } => {
+					assert_eq!(gitdir, PathBuf::from("."));
+					assert_eq!(workdir, expected_canonical);
+				}
+				RepoPath::Path(_) => {
+					panic!("expected RepoPath::Workdir");
+				}
+			}
+		}
 	}
 }
