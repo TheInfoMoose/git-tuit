@@ -116,6 +116,14 @@ pub fn get_config_string(
 	get_config_string_repo(&repo, key)
 }
 
+/// get string from global/XDG/system git config (excluding repo-local config)
+pub fn get_global_config_string(key: &str) -> Result<Option<String>> {
+	scope_time!("get_global_config_string");
+
+	let cfg = git2::Config::open_default()?;
+	get_config_string_from_config(&cfg, key)
+}
+
 pub fn get_config_string_repo(
 	repo: &Repository,
 	key: &str,
@@ -123,13 +131,21 @@ pub fn get_config_string_repo(
 	scope_time!("get_config_string_repo");
 
 	let cfg = repo.config()?;
+	get_config_string_from_config(&cfg, key)
+}
 
+fn get_config_string_from_config(
+	cfg: &git2::Config,
+	key: &str,
+) -> Result<Option<String>> {
 	// this code doesn't match what the doc says regarding what
 	// gets returned when but it actually works
-	let entry_res = cfg.get_entry(key);
-
-	let Ok(entry) = entry_res else {
-		return Ok(None);
+	let entry = match cfg.get_entry(key) {
+		Ok(entry) => entry,
+		Err(err) if err.code() == git2::ErrorCode::NotFound => {
+			return Ok(None);
+		}
+		Err(err) => return Err(err.into()),
 	};
 
 	if entry.has_value() {
@@ -163,5 +179,49 @@ mod tests {
 		let good_cfg = get_config_string(&rpath.into(), "user.name");
 		assert!(good_cfg.is_ok());
 		assert!(good_cfg.unwrap().is_some());
+	}
+
+	#[test]
+	fn t17a_global_config_ignores_repo_local() {
+		let (_td, repo) = repo_init().unwrap();
+		repo.config()
+			.unwrap()
+			.set_str("gitui.t17a.localonly", "evil-editor")
+			.unwrap();
+
+		let rpath: RepoPath =
+			repo.path().as_os_str().to_str().unwrap().into();
+
+		assert_eq!(
+			get_config_string(&rpath, "gitui.t17a.localonly")
+				.unwrap(),
+			Some("evil-editor".into())
+		);
+		assert_eq!(
+			crate::sync::get_global_config_string(
+				"gitui.t17a.localonly"
+			)
+			.unwrap(),
+			None
+		);
+	}
+
+	#[test]
+	fn t17a_config_reader_reads_standalone_config_file() {
+		let td = tempfile::TempDir::new().unwrap();
+		let path = td.path().join("gitconfig");
+		let mut cfg = git2::Config::open(&path).unwrap();
+		cfg.set_str("core.editor", "vi").unwrap();
+
+		assert_eq!(
+			get_config_string_from_config(&cfg, "core.editor")
+				.unwrap(),
+			Some("vi".into())
+		);
+		assert_eq!(
+			get_config_string_from_config(&cfg, "this.doesnt.exist")
+				.unwrap(),
+			None
+		);
 	}
 }

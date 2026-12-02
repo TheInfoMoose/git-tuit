@@ -62,8 +62,8 @@ pub use commits_info::{
 	get_commit_info, get_commits_info, CommitId, CommitInfo,
 };
 pub use config::{
-	get_config_string, untracked_files_config,
-	ShowUntrackedFilesConfig,
+	get_config_string, get_global_config_string,
+	untracked_files_config, ShowUntrackedFilesConfig,
 };
 pub use cred::{
 	extract_username_password_for_push_remote,
