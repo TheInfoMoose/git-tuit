@@ -372,3 +372,10 @@ title = "Guard the streamed hash in discard-and-switch against a read-all revert
 status = "pending"
 severity = "low"
 created_at = "2026-11-23T03:42:11Z"
+
+[[items.tasks]]
+id = "TASK-0152"
+title = "Trusted Global-Only Git Config Reader (FEAT-0001)"
+status = "open"
+severity = "medium"
+created_at = "2026-12-02T04:56:59Z"

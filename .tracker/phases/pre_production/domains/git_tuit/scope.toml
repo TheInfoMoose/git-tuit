@@ -1500,3 +1500,17 @@ title = "Remove Upstream .github Leftovers"
 status = "closed"
 severity = "medium"
 created_at = "2026-12-02T00:17:38Z"
+
+[[items.tasks]]
+id = "TASK-0153"
+title = "Harden External Editor Launch and Target Containment (BUG-0025, BUG-0026)"
+status = "open"
+severity = "medium"
+created_at = "2026-12-02T04:56:59Z"
+
+[[items.tasks]]
+id = "TASK-0157"
+title = "Validate --theme, -d, and -w CLI Paths (BUG-0030, BUG-0035)"
+status = "open"
+severity = "medium"
+created_at = "2026-12-02T04:56:59Z"

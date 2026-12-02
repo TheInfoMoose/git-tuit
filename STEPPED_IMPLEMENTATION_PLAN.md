@@ -43,7 +43,11 @@
 - **Neon** never commits, never edits this file, and never edits the forbidden paths. It files bugs and scope lapses as **pending** neb items.
 - **Two failures** on one step → the step is deferred. A step whose `PRE_GATE` then fails is deferred without running. Too many deferrals (`max(2, ⌈steps/3⌉)`) stop the phase early.
 
-**Phase goal (Phase 16):** every Linux CI and release gate (`stable`, MSRV `1.88`, `x86_64-unknown-linux-musl`, `rustfmt`, `tombi`, `cargo-deny`) runs green deterministically without tracker-file lint failures, flaky test retries, lockfile advisory failures, or upstream GitHub leftovers.
+**Phase goal (Phase 17):** close every parked `P1`/`P2` application security finding across `gitui`, `asyncgit`, and `git2-hooks` (`FEAT-0001`, `BUG-0025`, `BUG-0026`, `BUG-0021`, `BUG-0020`, `BUG-0023`, `BUG-0030`, `BUG-0035`) so untrusted repositories, symlinks, hook refspecs, and CLI arguments cannot execute repo-local editors, escape containment, create insecure temp files, or inject flags/refs.
+
+**Phase 17 format:** contract steps (outcome steps v2 with the TASK-0091 rule and a Tests list per step). Takes `FEAT-0001` (trusted global-only git config reader), `BUG-0025` + `BUG-0026` (external editor launch hardening, target containment, `--` option terminator), `BUG-0021` (`create_hook` `0o700` without `chmod` or `.unwrap()`), `BUG-0020` (atomic `0o600` non-symlink bounded `COMMIT_EDITMSG` with RAII cleanup and `OsStr` hook args), `BUG-0023` (`pre-push` ref name validation), and `BUG-0030` + `BUG-0035` (`--theme`, `-d`, and `-w` CLI path validation).
+
+_Phase 16 goal (done, reviewed 2026-12-01):_ every Linux CI and release gate (`stable`, MSRV `1.88`, `x86_64-unknown-linux-musl`, `rustfmt`, `tombi`, `cargo-deny`) runs green deterministically without tracker-file lint failures, flaky test retries, lockfile advisory failures, or upstream GitHub leftovers.
 
 **Phase 16 format:** contract steps (outcome steps v2 with the TASK-0091 rule and a Tests list per step). Takes `BUG-0076` (flaky `t7j_focus_leaves_only_loaded_empty_diff` async diff race), `tombi.toml` `.tracker/**`/`.orrery/**` exclusions, the `RUSTSEC-2026-0592` (`url` `2.5.4` -> `2.5.9`) lockfile fix blocking `cargo deny check`, Linux `ci.yml`/`cd.yml`/`Makefile` parity, and removal of upstream `.github/{FUNDING,stale}.yml`.
 
@@ -146,11 +150,12 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 
 | # | Step | Command | Scope | Target Files | Waits on |
 | :---: | :--- | :---: | :--- | :--- | :--- |
-| 1 | **STEP 16A** | `/goal` | Exclude Tracker and Orrery Files From `tombi` | `tombi.toml` | — |
-| 2 | **STEP 16B** | `/goal` | Fix the Empty-Diff Focus Test Race (`BUG-0076`) | `src/tabs/status.rs` | — |
-| 3 | **STEP 16C** | `/goal` | Update `url` Lockfile Dependency Past `RUSTSEC-2026-0592` | `Cargo.lock` | — |
-| 4 | **STEP 16D** | `/goal` | Align Linux `ci.yml`, `cd.yml`, and `Makefile` Parity | `.github/workflows/ci.yml`, `.github/workflows/cd.yml`, `Makefile` | — |
-| 5 | **STEP 16E** | `/goal` | Remove Upstream `.github` Leftovers | `.github/FUNDING.yml`, `.github/stale.yml` | — |
+| 1 | **STEP 17A** | `/goal` | Trusted Global-Only Git Config Reader (`FEAT-0001`) | `asyncgit/src/sync/config.rs`, `asyncgit/src/sync/mod.rs` | — |
+| 2 | **STEP 17B** | `/boost` | Harden External Editor Launch and Target Containment (`BUG-0025`, `BUG-0026`) | `src/popups/externaleditor.rs` | `STEP 17A` |
+| 3 | **STEP 17C** | `/goal` | Safe `create_hook` Permissions Without `chmod` or Unwraps (`BUG-0021`) | `git2-hooks/src/lib.rs`, `asyncgit/src/sync/hooks.rs` | — |
+| 4 | **STEP 17D** | `/boost` | Safe Atomic `COMMIT_EDITMSG` Handling (`BUG-0020`) | `git2-hooks/src/lib.rs`, `git2-hooks/src/error.rs`, `src/popups/commit.rs` | — |
+| 5 | **STEP 17E** | `/goal` | Validate `pre-push` Hook Ref Names (`BUG-0023`) | `git2-hooks/src/error.rs`, `git2-hooks/src/lib.rs`, `asyncgit/src/sync/hooks.rs` | — |
+| 6 | **STEP 17F** | `/goal` | Validate `--theme`, `-d`, and `-w` CLI Paths (`BUG-0030`, `BUG-0035`) | `src/args.rs` | — |
 
 ### Completed
 
@@ -272,6 +277,11 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 | **STEP 15D** | ✅ 09940160 | `/goal` | The Frame Is Painted With the Canvas Color (follow-up BUG-0100 in Phase 20) | `src/ui/style.rs`, `src/app.rs`, `THEMES.md` |
 | **STEP 15E** | ✅ 31ca70d1 | `/goal` | The Tab Bar Uses the Amber Chrome | `src/ui/style.rs`, `src/app.rs`, `THEMES.md` |
 | **STEP 15F** | ✅ 70610e7a | `/goal` | The Spinner Uses the Theme | `src/spinner.rs`, `src/gitui.rs`, `src/ui/style.rs` |
+| **STEP 16A** | ✅ 8f456616 | `/goal` | Exclude Tracker and Orrery Files From `tombi` | `tombi.toml` |
+| **STEP 16B** | ✅ 31b0c718 | `/goal` | Fix the Empty-Diff Focus Test Race (`BUG-0076`) | `src/tabs/status.rs` |
+| **STEP 16C** | ✅ 230e8ca0 | `/goal` | Update `url` Lockfile Dependency Past `RUSTSEC-2026-0592` | `Cargo.lock` |
+| **STEP 16D** | ✅ 04e80763 | `/goal` | Align Linux `ci.yml`, `cd.yml`, and `Makefile` Parity | `.github/workflows/ci.yml`, `.github/workflows/cd.yml`, `Makefile` |
+| **STEP 16E** | ✅ f2b57dc5 | `/goal` | Remove Upstream `.github` Leftovers | `.github/FUNDING.yml`, `.github/stale.yml` |
 
 ### User Step: IMAGE
 
@@ -315,10 +325,6 @@ Outlines only (goal + step titles). Full step blocks are written in a fresh `pha
 - **D37 Styling & customizability:** finish full Amber CRT chrome across command bar, panes, tags, and popups alongside the unified role-based `theme.ron` loader (`D32`, `D33`); drop the base-less UI command-bar nag banner (`D34` dropped; `TASK-0140` closes without UI banner).
 - **D38 Multi-OS gate:** add macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) CI/CD and release builds strictly after Linux usability and full theming are signed off.
 
-- **Phase 17 — Application security hardening (routine).** Goal: close every parked `P1`/`P2` security finding across `gitui`, `asyncgit`, and `git2-hooks` so untrusted repositories, symlinks, and CLI arguments cannot execute repo-local editors, escape containment, or inject flags/refs.
-  - Done when: `asyncgit` provides a trusted global-only git config reader (`FEAT-0001`) and `ExternalEditorPopup` stops executing repo-local `core.editor` (`BUG-0025`); external editor target paths are canonicalized inside `work_dir`/`git_dir` and passed after `--` (`BUG-0026`); `COMMIT_EDITMSG` is created atomically (`0o600`, non-symlink, bounded read, RAII cleanup) in `git2-hooks` and commit flows (`BUG-0020`); `git2-hooks::create_hook` sets `0o700` via `std::fs` without `chmod` subprocesses or `.unwrap()` panics (`BUG-0021`); `pre-push` hook stdin validates ref names against whitespace/control injection (`BUG-0023`); `--theme` (`BUG-0030`) and `-d`/`-w` (`BUG-0035`) validate paths cleanly.
-  - Steps: Trusted Global-Only Git Config Reader (`FEAT-0001`) · Stop Executing Repo-Local `core.editor` (`BUG-0025`) · Contain External Editor Target Paths and Pass `--` (`BUG-0026`) · Safe Atomic `COMMIT_EDITMSG` Handling (`BUG-0020`) · Safe `create_hook` Permissions Without `chmod` or Unwraps (`BUG-0021`) · Validate `pre-push` Hook Ref Names (`BUG-0023`) · Validate `--theme`, `-d`, and `-w` CLI Paths (`BUG-0030`, `BUG-0035`)
-  - Dropped behavior: executing `core.editor` from a repository's local `.git/config` (`GIT_EDITOR`, global/system `core.editor`, `$VISUAL`, and `$EDITOR` remain supported), and passing path separators or `..` traversal in `-t`/`--theme`.
 - **Phase 18 — Zero-ignore supply-chain remediation (risky).** Goal: remove all remaining RustSec advisory ignores (`RUSTSEC-2025-0141` `bincode` and `RUSTSEC-2026-0574..0582` `heapless`) from the dependency graph and `deny.toml` while preserving syntax highlighting and git hash functionality.
   - Done when: `heapless 0.8.0` is eliminated from the `faster-hex`/`gix` dependency tree; syntax highlighting loads syntaxes and themes without `bincode 1.x` (`RUSTSEC-2025-0141`); `deny.toml` sets `ignore = []`; `cargo deny check` and the full Linux `gnu`, `musl`, and MSRV `1.88` gates pass with zero advisory exceptions.
   - Steps: Eliminate `heapless 0.8` From the Dependency Graph · Replace the `bincode 1.x` Syntax Dump Dependency Path · Empty `deny.toml` Advisory Ignores and Verify Linux/MSRV Gates
@@ -7061,6 +7067,352 @@ Tests:
 
 [POST_GATE]
 cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && test ! -e .github/FUNDING.yml && test ! -e .github/stale.yml
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+## Phase 17: Application security hardening
+
+### STEP 17A: Trusted Global-Only Git Config Reader
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 17A: Export `get_global_config_string` from `asyncgit::sync` backed by `git2::Config::open_default()` so security-sensitive callers can read trusted user/system git config without trusting repo-local `.git/config`.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - asyncgit/src/sync/config.rs
+  - asyncgit/src/sync/mod.rs
+READ_ONLY_REFS:
+  - asyncgit/src/sync/config.rs:110-167 (`get_config_string`, `get_config_string_repo`, `test_get_config`)
+  - asyncgit/src/sync/mod.rs:1-5, 64-67 (`#![deny(clippy::expect_used)]`, `pub use config::{...}`)
+  - neb: `FEAT-0001`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not change `get_config_string` or `get_config_string_repo` behavior for existing callers. Do not mutate process-wide environment variables (`HOME`, `XDG_CONFIG_HOME`) in tests without serial isolation; prefer isolated config files or repo-local negative assertions.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: `asyncgit::sync::get_global_config_string(key: &str) -> Result<Option<String>>` reads only the default global/XDG/system git configuration (`git2::Config::open_default()`) and never returns values defined only in a repository's local `.git/config`.
+
+Contract & Behavior:
+  1. `asyncgit/src/sync/config.rs`:
+     - Add `pub fn get_global_config_string(key: &str) -> Result<Option<String>>` using `git2::Config::open_default()?`.
+     - Share the entry-lookup logic between `get_config_string_repo` and `get_global_config_string` through a private helper taking `(&git2::Config, &str) -> Result<Option<String>>` so both return `Ok(None)` when the key is missing or has no value, `Ok(Some(value))` when present and valid UTF-8, and `Err(...)` only on genuine config-open errors.
+     - Preserve `scope_time!` tracing parity if appropriate; do not use `.unwrap()` or `.expect()` in production code (`#![deny(clippy::expect_used)]` applies to `asyncgit::sync`).
+  2. `asyncgit/src/sync/mod.rs`:
+     - Re-export `get_global_config_string` alongside `get_config_string` in `pub use config::{ ... };`.
+
+Must still work:
+  - `get_config_string`, `get_config_string_repo`, `untracked_files_config`, `push_default_strategy_config_repo`, and existing `test_get_config`.
+
+Drops: none
+
+Tests:
+  - `t17a_global_config_ignores_repo_local` (`asyncgit/src/sync/config.rs` `mod tests`): initializes a temporary repo (`repo_init()`), writes a unique key `"gitui.t17a.localonly" = "evil-editor"` into `repo.config()` (`.git/config`), and calls both `get_config_string(&rpath, "gitui.t17a.localonly")` and `crate::sync::get_global_config_string("gitui.t17a.localonly")` -> repo-scoped reader returns `Ok(Some("evil-editor".into()))` while global reader returns `Ok(None)`.
+  - `t17a_config_reader_reads_standalone_config_file` (`asyncgit/src/sync/config.rs` `mod tests`): creates a standalone temporary git config file via `git2::Config::open(&path)`, sets `"core.editor" = "vi"`, and reads through the shared `&git2::Config` helper -> returns `Ok(Some("vi".into()))` for `"core.editor"` and `Ok(None)` for a missing key.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -qE 'pub fn get_global_config_string\b' asyncgit/src/sync/config.rs && grep -qE '\bget_global_config_string\b' asyncgit/src/sync/mod.rs && grep -q 'fn t17a_global_config_ignores_repo_local' asyncgit/src/sync/config.rs && grep -q 'fn t17a_config_reader_reads_standalone_config_file' asyncgit/src/sync/config.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 17B: Harden External Editor Launch and Target Containment
+
+* **Recommended Command:** `/boost`
+
+```text
+[STEP_ID]
+STEP 17B: Harden `ExternalEditorPopup` so it never executes repo-local `core.editor` or CWD-hijacked binaries, canonicalizes and confines target files to `work_dir` or `git_dir`, and passes `--` before the target path.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - src/popups/externaleditor.rs
+READ_ONLY_REFS:
+  - src/popups/externaleditor.rs:46-159, 232-260 (`open_file_in_editor`, `run_editor`, existing tests)
+  - asyncgit/src/sync/config.rs (`get_global_config_string` from STEP 17A)
+  - asyncgit/src/sync/utils.rs:91-104 (`repo_dir`, `repo_work_dir`)
+  - src/app.rs:387-399 (caller passing worktree file path)
+  - src/popups/commit.rs:165-226 (caller passing `<git_dir>/COMMIT_EDITMSG`)
+  - src/main.rs:34-57 (`#![deny(clippy::unwrap_used, clippy::filetype_is_file, clippy::panic)]`)
+  - Cargo.toml:67 (`which = "8.0"`)
+  - neb: `BUG-0025`, `BUG-0026`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not change `ExternalEditorPopup::draw` styling (deferred to Phase 20) or break `EnterAlternateScreen` error-logging drop guard. Do not mutate process-wide `PATH` or `GIT_EDITOR` env vars in unit tests.
+
+[PRE_GATE]
+grep -qE 'pub fn get_global_config_string\b' asyncgit/src/sync/config.rs && grep -qE '\bget_global_config_string\b' asyncgit/src/sync/mod.rs
+
+[MUTATION_SPEC]
+Goal: Opening a file or `COMMIT_EDITMSG` in an external editor trusts only global/system `core.editor` and env vars (skipping empty values), cannot execute relative or CWD-hijacked binaries inside an untrusted repo, only opens regular files contained within `work_dir` or `git_dir`, and passes `--` before the canonicalized target path.
+
+Contract & Behavior:
+  1. `src/popups/externaleditor.rs` — trusted editor resolution (`BUG-0025`):
+     - Replace `get_config_string(repo, "core.editor")` with `get_global_config_string("core.editor")` so repository-local `.git/config` `core.editor` is ignored.
+     - Preserve fallback order: `GIT_EDITOR` -> global `core.editor` -> `VISUAL` -> `EDITOR` -> `"vi"`.
+     - Ignore empty or whitespace-only values at every precedence level so `GIT_EDITOR=""` or `"   "` falls through to the next trusted source instead of failing or blocking fallback.
+     - Structure editor resolution through a pure/injectable helper so tests verify precedence and empty-value fallthrough without mutating process environment variables.
+  2. `src/popups/externaleditor.rs` — executable validation & sanitized `PATH` (`BUG-0025`):
+     - Validate the selected editor string before spawning: reject empty/whitespace-only commands, NUL bytes (`\0`), and any executable (first token, unquoting leading single/double quotes if present) that is a relative path containing a path separator (`/` or `\`) or any `..` path component (such as `./evil`, `bin/editor`, `../vi`). Bare binary names (e.g. `vi`, `sh`, `code`) and clean absolute paths (e.g. `/usr/bin/vi`) are accepted.
+     - Sanitize `PATH` into absolute-only directories (`std::env::split_paths` filtering `Path::is_absolute`, joined via `std::env::join_paths`), dropping `.`, empty segments, and relative paths. Make `PATH` sanitization injectable/testable without mutating process env vars.
+     - On Unix (`run_editor`), resolve `sh` via `which::which_in("sh", Some(&sanitized_path), work_dir)` (failing closed if not found in absolute `PATH`) and pass `.env("PATH", &sanitized_path)` to the spawned `Command` so neither `sh` nor the editor resolves binaries from `work_dir`.
+     - On non-Unix, also validate the parsed executable against relative separators/`..`, resolve bare commands via `which::which_in` against the sanitized absolute-only `PATH`, and pass `.env("PATH", &sanitized_path)`.
+  3. `src/popups/externaleditor.rs` — target path containment & `--` option terminator (`BUG-0026`):
+     - Before executing `LeaveAlternateScreen`, resolve and validate the target path through a dedicated helper taking `work_dir` (`repo_work_dir`), `git_dir` (`repo_dir`), and `path`:
+       - Join relative `path` onto `work_dir`; keep absolute `path` as-is.
+       - Canonicalize `work_dir`, `git_dir`, and the target path (`std::fs::canonicalize`).
+       - Verify the canonicalized target is a regular file (`std::fs::metadata(&canonical_target)?.is_file()` — avoid `FileType::is_file()` because `clippy::filetype_is_file` is denied) and `canonical_target.starts_with(&canonical_work_dir) || canonical_target.starts_with(&canonical_git_dir)`.
+       - Reject nonexistent targets, directories, `..` traversals escaping both roots, and symlinks inside `work_dir` or `git_dir` whose canonical target escapes both roots.
+       - Allow regular files inside `work_dir`, `<git_dir>/COMMIT_EDITMSG` (including worktrees whose `git_dir` sits outside `work_dir`), and in-repo symlinks whose canonical target stays within `work_dir` or `git_dir`.
+     - Pass the canonicalized target path after `--` (option terminator) in both Unix (`run_editor`: pass `"--"` then the canonicalized target path as arguments to `{editor}`) and non-Unix branches.
+     - Update existing `test_run_editor_quoted_command` to reflect `--` preceding the target file argument (preserving the quoted-command coverage).
+
+Must still work:
+  - Editing regular files in `work_dir`, editing `<git_dir>/COMMIT_EDITMSG` from `CommitPopup::show_editor`, non-zero exit status returning an error (`test_run_editor_nonzero_exit_is_error`), quoted editor commands with arguments, and restoring the alternate screen via `defer!` on failure without panicking.
+
+Drops:
+  - Executing `core.editor` configured in a repository's local `.git/config` (locked in D36 / Phase 17).
+  - Opening files or symlinks outside the repository's `work_dir` and `git_dir` via `ExternalEditorPopup::open_file_in_editor` (locked in D36 / Phase 17).
+  - Shell-snippet `GIT_EDITOR`/`core.editor` wrappers that hardcode `$1` as the file path without handling a leading `--` option terminator now receive `--` as `$1` and the canonicalized file path as `$2` (locked in Phase 17 `BUG-0026`).
+
+Tests:
+  - `t17b_editor_selection_ignores_repo_local_and_empty_env` (`src/popups/externaleditor.rs` `mod tests`): configures repo-local `core.editor` in a temporary repo and drives the editor-selection helper with empty/whitespace `GIT_EDITOR` and varied `VISUAL`/`EDITOR`/global config inputs -> proves repo-local `core.editor` is ignored, empty values fall through, precedence is `GIT_EDITOR` -> global `core.editor` -> `VISUAL` -> `EDITOR` -> `"vi"`.
+  - `t17b_editor_rejects_relative_path_and_cwd_hijack` (`src/popups/externaleditor.rs` `mod tests`, `#[cfg(unix)]`): creates an executable `fake_editor` inside a temporary `work_dir` that writes a marker if run -> proves `./fake_editor` and `../fake_editor` are rejected before spawn, and invoking bare `fake_editor` with a `PATH` containing `.` and a relative directory fails without executing `work_dir/fake_editor`.
+  - `t17b_target_path_containment` (`src/popups/externaleditor.rs` `mod tests`): initializes a temporary repo with a regular file in `work_dir`, `COMMIT_EDITMSG` in `git_dir`, an external file outside the repo, a symlink inside `work_dir` pointing to the external file (on Unix), and a subdirectory -> target validator accepts `work_dir` file and `git_dir/COMMIT_EDITMSG` (returning canonical paths) and rejects external path, `..` traversal, escaping symlink, nonexistent file, and directory.
+  - `t17b_run_editor_passes_option_terminator` (`src/popups/externaleditor.rs` `mod tests`, `#[cfg(unix)]`): runs `run_editor` with a command recording `$1` and `$2` and writing to `$2` -> asserts `$1 == "--"` and `$2` equals the target file path.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'get_global_config_string' src/popups/externaleditor.rs && grep -q 'fn t17b_editor_selection_ignores_repo_local_and_empty_env' src/popups/externaleditor.rs && grep -q 'fn t17b_editor_rejects_relative_path_and_cwd_hijack' src/popups/externaleditor.rs && grep -q 'fn t17b_target_path_containment' src/popups/externaleditor.rs && grep -q 'fn t17b_run_editor_passes_option_terminator' src/popups/externaleditor.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 17C: Safe `create_hook` Permissions Without `chmod` or Unwraps
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 17C: Replace the `chmod` subprocess and production `.unwrap()` calls in `git2_hooks::create_hook` with `std::fs` `0o700` permissions and `Result<PathBuf>` error propagation, and clean up workspace callers.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - git2-hooks/src/lib.rs
+  - asyncgit/src/sync/hooks.rs
+READ_ONLY_REFS:
+  - git2-hooks/src/lib.rs:146-176 (`create_hook`, `create_hook_in_path`, and `mod tests` callers)
+  - asyncgit/src/sync/hooks.rs:324-476 (`create_hook_in_path` test helper and `git2_hooks::create_hook` test callers)
+  - neb: `BUG-0021`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not modify `COMMIT_EDITMSG` handling (`hooks_commit_msg` / `hooks_prepare_commit_msg`, handled in STEP 17D) or `PrePushRef` validation (handled in STEP 17E).
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: `git2_hooks::create_hook` returns `Result<PathBuf>` with zero production `.unwrap()` panics and sets `0o700` permissions via `std::fs` without spawning `chmod`, and the duplicate `chmod` test helper in `asyncgit/src/sync/hooks.rs` is replaced with `std::fs` `0o700` as well.
+
+Contract & Behavior:
+  1. `git2-hooks/src/lib.rs`:
+     - Change `pub fn create_hook(r: &Repository, hook: &str, hook_script: &[u8]) -> Result<PathBuf>` and internal `fn create_hook_in_path(path: &Path, hook_script: &[u8]) -> Result<()>` to propagate errors via `Result` with zero `.unwrap()` or `.expect()` calls in production code.
+     - Remove the `std::process::Command::new("chmod")` subprocess completely.
+     - On Unix, create/truncate the hook file with `std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o700)` and tighten existing files with `file.set_permissions(std::fs::Permissions::from_mode(0o700))?` before writing `hook_script`.
+     - Update the doc comment on `create_hook` (remove the obsolete `# Panics` section) and update all `mod tests` callers of `create_hook` and `create_hook_in_path` in `git2-hooks/src/lib.rs`.
+  2. `asyncgit/src/sync/hooks.rs`:
+     - Update all `mod tests` callers of `git2_hooks::create_hook` for the `Result<PathBuf>` return type.
+     - Replace the `chmod` subprocess in test helper `create_hook_in_path` with `std::fs::OpenOptions` + `Permissions::from_mode(0o700)` on Unix.
+
+Must still work:
+  - All existing hook tests in `git2-hooks` and `asyncgit::sync::hooks` (including bare repos, `core.hooksPath`, `other_paths`, and non-UTF-8 repo paths).
+
+Drops:
+  - `git2_hooks::create_hook` changes return type from `PathBuf` (panicking on error) to `Result<PathBuf>` (workspace callers updated; eliminates all production `.unwrap()` panics per `BUG-0021`).
+
+Tests:
+  - `t17c_create_hook_mode_0700_and_error_result` (`git2-hooks/src/lib.rs` `mod tests`, `#[cfg(unix)]`): (a) calls `create_hook(&repo, HOOK_PRE_COMMIT, ...)` -> returns `Ok(path)` with `mode & 0o777 == 0o700`; (b) pre-creates a `0o644` hook file and overwrites via `create_hook` -> tightens permissions to `0o700`; (c) sets `core.hooksPath` to a nonexistent directory -> `create_hook` returns `Err(...)` instead of panicking.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -qE 'pub fn create_hook\(' git2-hooks/src/lib.rs && grep -q 'from_mode(0o700)' git2-hooks/src/lib.rs && grep -q 'fn t17c_create_hook_mode_0700_and_error_result' git2-hooks/src/lib.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 17D: Safe Atomic `COMMIT_EDITMSG` Handling
+
+* **Recommended Command:** `/boost`
+
+```text
+[STEP_ID]
+STEP 17D: Harden `<git_dir>/COMMIT_EDITMSG` creation, cleanup, and read-back in `git2-hooks` and `CommitPopup` with non-symlink checks, atomic `0o600` creation, RAII cleanup, bounded reads, and `OsStr` args for `prepare-commit-msg`.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - git2-hooks/src/lib.rs
+  - git2-hooks/src/error.rs
+  - src/popups/commit.rs
+READ_ONLY_REFS:
+  - git2-hooks/src/lib.rs:49, 178-205, 282-331 (`HOOK_COMMIT_MSG_TEMP_FILE`, `hooks_commit_msg`, `hooks_prepare_commit_msg`)
+  - git2-hooks/src/hookspath.rs:141-149 (`HookPaths::run_hook_os_str`)
+  - git2-hooks/src/error.rs:1-23 (`HooksError`)
+  - src/popups/commit.rs:165-226, 1144-1174 (`show_editor`, `show_editor_with`, `t8j_no_verify_survives_editor`)
+  - src/main.rs:34-57 (`#![deny(clippy::unwrap_used, clippy::filetype_is_file, clippy::panic)]`)
+  - neb: `BUG-0020`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not add new crate dependencies (`Cargo.toml` / `Cargo.lock` must stay untouched). Do not change `commit.template` or `PrePushRef` behavior.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: Creating, passing, reading back, and cleaning up `<git_dir>/COMMIT_EDITMSG` in `hooks_commit_msg`, `hooks_prepare_commit_msg`, and `CommitPopup::show_editor_with` refuses symlinks and non-regular files, creates the temp file atomically with mode `0o600`, guarantees cleanup on every exit path, caps read-back size at 1 MiB, and passes non-UTF-8 paths losslessly to `prepare-commit-msg` hooks.
+
+Contract & Behavior:
+  1. `git2-hooks/src/error.rs` and `git2-hooks/src/lib.rs`:
+     - Define `const MAX_COMMIT_MSG_BYTES: u64 = 1024 * 1024;` (1 MiB).
+     - Add descriptive error variant(s) to `HooksError` (e.g., `InvalidTempFile` / `CommitMsgTooLarge`, or structured variants with clear messages) for symlink/non-regular `COMMIT_EDITMSG` rejection and oversized commit message read-back.
+     - Both `hooks_commit_msg` and `hooks_prepare_commit_msg` must share one safe `COMMIT_EDITMSG` lifecycle:
+       a. Inspect `std::fs::symlink_metadata(&temp_file)`: if present and it is a symlink or not a regular file (`m.file_type().is_symlink() || !m.is_file()`), return `Err(...)` without modifying, following, or deleting the pre-existing path. If present and a regular file, remove it first.
+       b. Create `<git_dir>/COMMIT_EDITMSG` atomically with `OpenOptions::new().write(true).create_new(true)` and on Unix `.mode(0o600)`. Write `msg.as_bytes()` and close the handle before running the hook.
+       c. Attach an RAII drop guard immediately after creation so `<git_dir>/COMMIT_EDITMSG` is removed when leaving scope on success, hook rejection, error, or panic.
+       d. On read-back after the hook exits, re-check `std::fs::symlink_metadata(&temp_file)` (refuse if the hook replaced it with a symlink or non-regular file), read via `std::io::Read::take(MAX_COMMIT_MSG_BYTES + 1)` into a fresh buffer, fail with `Err(...)` (leaving `*msg` unchanged) if the read exceeds `MAX_COMMIT_MSG_BYTES`, and assign `*msg` only on success.
+     - In `hooks_prepare_commit_msg`, stop using `temp_file.as_os_str().to_string_lossy()` and `hook.run_hook(...)`; pass `[&OsStr]` (using `temp_file.as_os_str()`, `OsStr::new(source_str)`, and optional `OsStr::new(&oid_str)`) directly to `hook.run_hook_os_str(...)` so non-UTF-8 repository paths are preserved losslessly.
+  2. `src/popups/commit.rs` (`CommitPopup::show_editor_with`):
+     - Define `const MAX_COMMIT_MSG_BYTES: u64 = 1024 * 1024;` (1 MiB).
+     - Apply the same safe `<git_dir>/COMMIT_EDITMSG` lifecycle:
+       a. Check `std::fs::symlink_metadata(&file_path)`: refuse symlinks or non-regular files (`m.file_type().is_symlink() || !m.is_file()` — avoid `FileType::is_file()` because `clippy::filetype_is_file` is denied); remove an existing regular `COMMIT_EDITMSG` first.
+       b. Create atomically with `OpenOptions::new().write(true).create_new(true)` and on Unix `.mode(0o600)`.
+       c. Attach an RAII cleanup guard (`scopeguard::defer!` or drop guard) immediately after creation so `COMMIT_EDITMSG` is removed even when writing, `open_editor`, read-back, or prettifying fails.
+       d. After `open_editor` succeeds, re-check `std::fs::symlink_metadata(&file_path)` (refuse symlink or non-regular file), read with `Read::take(MAX_COMMIT_MSG_BYTES + 1)` rejecting sizes `> MAX_COMMIT_MSG_BYTES`, prettify, and update `self.input`.
+
+Must still work:
+  - All existing `commit-msg` and `prepare-commit-msg` hook tests (including hooks that alter `$1` and exit non-zero) and `CommitPopup::show_editor_with` (`t8j_no_verify_survives_editor`, including editors saving via in-place write or atomic rename to a regular file).
+
+Drops: none
+
+Tests:
+  - `t17d_commit_msg_refuses_symlink_sets_0600_and_cleans_up` (`git2-hooks/src/lib.rs` `mod tests`, `#[cfg(unix)]`): (a) plants a symlink at `<git_dir>/COMMIT_EDITMSG` pointing to an outside file and invokes both `hooks_commit_msg` and `hooks_prepare_commit_msg` -> both return `Err`, outside file is untouched, and symlink remains untouched; (b) runs a hook that checks `COMMIT_EDITMSG` mode -> asserts mode is `0o600` and `COMMIT_EDITMSG` no longer exists after return (both on success and on hook error).
+  - `t17d_commit_msg_bounded_read_and_non_utf8_prepare` (`git2-hooks/src/lib.rs` `mod tests`, `#[cfg(unix)]`): (a) runs a `commit-msg` hook that writes `> 1 MiB` to `$1` -> returns `Err`, keeps original `msg` unchanged, and removes `COMMIT_EDITMSG`; (b) runs a `commit-msg` hook that replaces `$1` with a symlink -> returns `Err` and keeps original `msg` unchanged; (c) on Linux (`#[cfg(target_os = "linux")]`), runs `hooks_prepare_commit_msg` in a repo path containing invalid UTF-8 bytes -> succeeds and reads back the altered message.
+  - `t17d_commit_popup_editmsg_safe_lifecycle` (`src/popups/commit.rs` `mod tests`, `#[cfg(unix)]`): drives `CommitPopup::show_editor_with`: (a) rejects a pre-existing symlink at `<git_dir>/COMMIT_EDITMSG` leaving target untouched; (b) observes `0o600` mode inside `open_editor` and verifies `COMMIT_EDITMSG` is deleted when `open_editor` returns `Err`; (c) rejects when `open_editor` writes `> 1 MiB` or replaces `COMMIT_EDITMSG` with a symlink, and removes `COMMIT_EDITMSG` afterward.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'MAX_COMMIT_MSG_BYTES' git2-hooks/src/lib.rs && grep -q 'MAX_COMMIT_MSG_BYTES' src/popups/commit.rs && grep -q 'fn t17d_commit_msg_refuses_symlink_sets_0600_and_cleans_up' git2-hooks/src/lib.rs && grep -q 'fn t17d_commit_msg_bounded_read_and_non_utf8_prepare' git2-hooks/src/lib.rs && grep -q 'fn t17d_commit_popup_editmsg_safe_lifecycle' src/popups/commit.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 17E: Validate `pre-push` Hook Ref Names
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 17E: Validate `local_ref` and `remote_ref` in `git2-hooks` and `asyncgit::sync::hooks` against whitespace, control characters, and invalid git ref names so crafted config or refs cannot forge extra `pre-push` stdin lines.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - git2-hooks/src/error.rs
+  - git2-hooks/src/lib.rs
+  - asyncgit/src/sync/hooks.rs
+READ_ONLY_REFS:
+  - git2-hooks/src/error.rs:1-23 (`HooksError`)
+  - git2-hooks/src/lib.rs:61-109, 247-272 (`PrePushRef`, `hooks_pre_push`)
+  - asyncgit/src/sync/hooks.rs:85-113, 198-278 (`get_remote_ref_for_push`, `hooks_pre_push`, `pre_push_branch_update`, `pre_push_tag_updates`)
+  - asyncgit/src/sync/tags.rs:158 (`git2::Reference::is_valid_name`)
+  - neb: `BUG-0023`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Keep `PrePushRef::to_line` and `PrePushRef::to_stdin` signatures intact for existing callers. Do not alter `BUG-0073` remote tag delete flow (Phase 21).
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: Crafted `branch.<name>.merge` values or `PrePushRef` entries containing newlines, spaces, control characters, or invalid git ref names are rejected with an error before any `pre-push` hook executes.
+
+Contract & Behavior:
+  1. `git2-hooks/src/error.rs` and `git2-hooks/src/lib.rs`:
+     - Add `HooksError::InvalidRefName(String)` with a clear display message.
+     - Add `PrePushRef::validate(&self) -> Result<()>` and `PrePushRef::try_to_stdin(updates: &[Self]) -> Result<String>`:
+       - Validate both `self.local_ref` and `self.remote_ref`: reject empty strings, any whitespace (`char::is_whitespace`), any control character (`char::is_control`, covering `\n`, `\r`, `\0`, `\t`), and any string failing `git2::Reference::is_valid_name(name)` — with the sole git-spec exception that `self.local_ref == "(delete)"` is permitted when `self.local_oid.is_none()`.
+       - `try_to_stdin` validates every entry in `updates` before assembling the stdin payload (same line format as `to_stdin`).
+     - In `hooks_pre_push`, call `PrePushRef::try_to_stdin(updates)?` before executing the hook so invalid ref names return `Err(HooksError::InvalidRefName(_))` and never spawn the hook script.
+  2. `asyncgit/src/sync/hooks.rs`:
+     - Validate ref names in `get_remote_ref_for_push` (specifically the `branch.<name>.merge` value returned when `push.default = upstream`, as well as the default `refs/heads/{branch}`), `pre_push_branch_update`, and `pre_push_tag_updates`: reject empty strings, whitespace, control characters, or names failing `git2::Reference::is_valid_name`, returning `Err(crate::error::Error::Generic(...))`.
+
+Must still work:
+  - Valid branch pushes, branch deletes (`local_oid: None`), `push.default = upstream` with valid `branch.<name>.merge` (e.g., `refs/heads/main`), tag pushes (`refs/tags/...`), empty `updates` slice, and all existing `pre-push` tests in `git2-hooks` and `asyncgit`.
+
+Drops: none
+
+Tests:
+  - `t17e_pre_push_rejects_injected_ref_names` (`git2-hooks/src/lib.rs` `mod tests`): installs a `pre-push` hook that creates a sentinel file if executed, then calls `hooks_pre_push` with (a) newline in `remote_ref` (`"refs/heads/main\nrefs/heads/evil"`), (b) space in `local_ref` (`"refs/heads/a b"`), (c) carriage return / NUL control characters, and (d) invalid ref (`"refs/heads/a..b"`) -> every call returns `Err(HooksError::InvalidRefName(_))` and the sentinel file is never created; also asserts `PrePushRef::new("(delete)", None, "refs/heads/old", None).validate()` is `Ok(())` while `PrePushRef::new("(delete)", Some(oid), "refs/heads/old", None).validate()` is `Err(_)`.
+  - `t17e_upstream_merge_ref_injection_rejected` (`asyncgit/src/sync/hooks.rs` `mod tests`): configures a temporary repo with `push.default = upstream` and sets `branch.<name>.merge` to `"refs/heads/main\nrefs/heads/forged"` and `"refs/heads/bad ref"` -> `get_remote_ref_for_push` returns `Err(_)`; setting a valid `"refs/heads/upstream-main"` returns `Ok("refs/heads/upstream-main".into())`.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'InvalidRefName' git2-hooks/src/error.rs && grep -q 'fn validate(' git2-hooks/src/lib.rs && grep -q 'fn try_to_stdin(' git2-hooks/src/lib.rs && grep -q 'fn t17e_pre_push_rejects_injected_ref_names' git2-hooks/src/lib.rs && grep -q 'fn t17e_upstream_merge_ref_injection_rejected' asyncgit/src/sync/hooks.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 17F: Validate `--theme`, `-d`, and `-w` CLI Paths
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 17F: Reject path traversal and path separators in `-t`/`--theme`, reject empty or NUL `-d`/`-w` values, and verify and canonicalize `-w`/`GIT_WORK_TREE` directories in `src/args.rs`.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - src/args.rs
+READ_ONLY_REFS:
+  - src/args.rs:28-103, 137-193, 266-315 (`CliArgs`, `process_cmdline`, `app`, existing tests)
+  - src/main.rs:161-176 (`process_cmdline`, `ensure_valid_path`, `Theme::init`)
+  - asyncgit/src/sync/repository.rs:14-43 (`RepoPath`)
+  - neb: `BUG-0030`, `BUG-0035`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not touch `src/ui/style.rs` (Phase 19) or `open_log_file`. Do not reject symlinks inside `~/.config/gitui/` (validate the CLI filename argument, preserving dotfile symlinks). Do not touch `~/.config/gitui` or mutate process env vars in unit tests.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: `-t`/`--theme` only accepts a single normal filename inside the config directory (rejecting absolute paths, separators, `.`/`..`, empty strings, and NULs), `-d`/`GIT_DIR` rejects empty or NUL strings, and `-w`/`GIT_WORK_TREE` rejects empty, NUL, nonexistent, or non-directory paths and canonicalizes valid workdirs before `RepoPath` construction.
+
+Contract & Behavior:
+  1. `src/args.rs` — `--theme` validation (`BUG-0030`):
+     - Add a testable helper `resolve_theme_path(confpath: &Path, raw_theme: &str) -> Result<PathBuf>` used by `process_cmdline` (validating before `fs::create_dir_all(&confpath)` so invalid arguments fail fast).
+     - Reject `raw_theme` if it is empty, contains `'\0'`, contains `'/'` or `'\\'`, or if `Path::new(raw_theme).components()` does not contain **exactly one** `std::path::Component::Normal(_)` component (rejecting `.`, `..`, absolute paths like `/etc/passwd`, nested paths like `sub/theme.ron`, and traversal like `../theme.ron`).
+     - For valid single filenames (such as `"theme.ron"` or `"amber.ron"`), return `Ok(confpath.join(raw_theme))` without rejecting symlinks inside `confpath`.
+  2. `src/args.rs` — `-d` and `-w` validation (`BUG-0035`):
+     - Add a testable helper `resolve_repo_path(gitdir: Option<&str>, workdir: Option<&str>) -> Result<RepoPath>` used by `process_cmdline`.
+     - For `gitdir`: when `None`, default to `PathBuf::from(".")`; when `Some(raw)`, reject empty strings (`raw.is_empty()`) and NUL bytes (`raw.contains('\0')`).
+     - For `workdir`: when `Some(raw)`, reject empty strings (`raw.is_empty()`) and NUL bytes (`raw.contains('\0')`), verify `std::fs::metadata(&path)` succeeds and `is_dir()` is true (rejecting nonexistent paths and regular files with a clear error), canonicalize via `std::fs::canonicalize(&path)`, and return `RepoPath::Workdir { gitdir, workdir: canonical_workdir }`. When `None`, return `RepoPath::Path(gitdir)`.
+
+Must still work:
+  - Default CLI invocation (`theme.ron`, `RepoPath::Path(".")`), valid custom theme filenames (`-t custom.ron`), valid `-d <dir>`, valid `-d <gitdir> -w <workdir>` (including relative `-w` canonicalized to an absolute directory), `verify_app` clap check, and all `open_log_file` tests.
+
+Drops:
+  - Passing path separators (`/`, `\`), absolute paths, or `..` traversal in `-t`/`--theme` (now rejected; only single filenames inside the config directory are accepted, locked in D36 / Phase 17).
+  - Accepting empty (`""`) or NUL-containing `-d`/`GIT_DIR` or `-w`/`GIT_WORK_TREE` values, or nonexistent/non-directory `-w` paths, before repo initialization (locked in D36 / Phase 17).
+
+Tests:
+  - `t17f_theme_rejects_traversal_and_accepts_filename` (`src/args.rs` `mod tests`): calls `resolve_theme_path` with `"theme.ron"` and `"amber.ron"` -> `Ok(confpath.join(...))`; calls it with `""`, `"."`, `".."`, `"../evil.ron"`, `"sub/theme.ron"`, `"sub\\theme.ron"`, `"/etc/passwd"`, and `"bad\0.ron"` -> all return `Err`; also parses `["gitui", "-t", "../evil.ron"]` via `app().try_get_matches_from(...)` and passes the parsed value into `resolve_theme_path` -> `Err`.
+  - `t17f_repo_path_validates_gitdir_and_canonicalizes_workdir` (`src/args.rs` `mod tests`): calls `resolve_repo_path` with: (a) `(None, None)` -> `Ok(RepoPath::Path(PathBuf::from(".")))`; (b) empty and NUL strings for `gitdir` and `workdir` -> all return `Err`; (c) nonexistent path and regular file path for `workdir` -> both return `Err`; (d) real temporary directory (including via a relative or symlinked path) for `workdir` -> returns `Ok(RepoPath::Workdir { workdir, .. })` with `workdir == std::fs::canonicalize(...)`.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn resolve_theme_path(' src/args.rs && grep -q 'fn resolve_repo_path(' src/args.rs && grep -q 'fn t17f_theme_rejects_traversal_and_accepts_filename' src/args.rs && grep -q 'fn t17f_repo_path_validates_gitdir_and_canonicalizes_workdir' src/args.rs
 
 [HALT_INVARIANT]
 Halt immediately after POST_GATE exits 0 and report verification status.
