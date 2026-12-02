@@ -1082,6 +1082,11 @@ mod tests {
 				break;
 			}
 		}
+
+		assert!(
+			!status.anything_pending(),
+			"timed out waiting for pending async git work"
+		);
 	}
 
 	#[test]
@@ -1090,51 +1095,74 @@ mod tests {
 		let (env, rx) = env_for_repo(td.path());
 		let mut status = Status::new(&env);
 
-		let item = StatusItem {
-			path: String::from("staged.txt"),
+		let item = |path: &str| StatusItem {
+			path: String::from(path),
 			status: StatusItemType::Modified,
 		};
-		status.index.set_items(&[item]).unwrap();
+
+		// Stage: switch to Focus::Stage while empty so entering Focus::Diff
+		// issues the first AsyncDiff::request for a fresh item.
 		status.switch_focus(Focus::Stage).unwrap();
-
-		// Enter diff while it is still loading (pending = true, diff = None).
+		status
+			.index
+			.set_items(&[item("staged_loaded.txt")])
+			.unwrap();
 		status.switch_focus(Focus::Diff).unwrap();
-		let focused_while_loading = status.is_focus_on_diff();
+		assert!(status.is_focus_on_diff());
 
-		// Once the file list is empty, update_diff clears the diff with pending = false.
-		// Focus must return to Focus::Stage (the list it came from).
+		// Loaded empty diff leaves Focus::Diff and returns to Focus::Stage.
+		drain_pending(&status, &rx);
+		status.update_diff().unwrap();
+		assert!(!status.is_focus_on_diff());
+		assert!(status.focus == Focus::Stage);
+		assert!(status.index.focused());
+
+		// Stage: cleared file list while pending returns to Focus::Stage.
+		status
+			.index
+			.set_items(&[item("staged_cleared.txt")])
+			.unwrap();
+		status.switch_focus(Focus::Diff).unwrap();
+		assert!(status.is_focus_on_diff());
 		status.index.set_items(&[]).unwrap();
 		status.update_diff().unwrap();
-		let focused_after_empty_stage = status.is_focus_on_diff();
-		let focus_after_empty_stage = status.focus == Focus::Stage;
-		let index_focused = status.index.focused();
-
-		// Same check when coming from WorkDir.
-		let wd_item = StatusItem {
-			path: String::from("workdir.txt"),
-			status: StatusItemType::Modified,
-		};
-		status.index_wd.set_items(&[wd_item]).unwrap();
-		status.switch_focus(Focus::WorkDir).unwrap();
-		status.switch_focus(Focus::Diff).unwrap();
-		let focused_while_loading_wd = status.is_focus_on_diff();
-
-		status.index_wd.set_items(&[]).unwrap();
-		status.update_diff().unwrap();
-		let focused_after_empty_wd = status.is_focus_on_diff();
-		let focus_after_empty_wd = status.focus == Focus::WorkDir;
-		let index_wd_focused = status.index_wd.focused();
-
+		assert!(!status.is_focus_on_diff());
+		assert!(status.focus == Focus::Stage);
+		assert!(status.index.focused());
 		drain_pending(&status, &rx);
 
-		assert!(focused_while_loading);
-		assert!(!focused_after_empty_stage);
-		assert!(focus_after_empty_stage);
-		assert!(index_focused);
-		assert!(focused_while_loading_wd);
-		assert!(!focused_after_empty_wd);
-		assert!(focus_after_empty_wd);
-		assert!(index_wd_focused);
+		// WorkDir: switch to Focus::WorkDir while empty so entering Focus::Diff
+		// issues the first AsyncDiff::request for a fresh item.
+		status.switch_focus(Focus::WorkDir).unwrap();
+		status
+			.index_wd
+			.set_items(&[item("workdir_loaded.txt")])
+			.unwrap();
+		status.switch_focus(Focus::Diff).unwrap();
+		assert!(status.is_focus_on_diff());
+
+		// Loaded empty diff leaves Focus::Diff and returns to Focus::WorkDir.
+		drain_pending(&status, &rx);
+		status.update_diff().unwrap();
+		assert!(!status.is_focus_on_diff());
+		assert!(status.focus == Focus::WorkDir);
+		assert!(status.index_wd.focused());
+
+		// WorkDir: cleared file list while pending returns to Focus::WorkDir.
+		status
+			.index_wd
+			.set_items(&[item("workdir_cleared.txt")])
+			.unwrap();
+		status.switch_focus(Focus::Diff).unwrap();
+		assert!(status.is_focus_on_diff());
+		status.index_wd.set_items(&[]).unwrap();
+		status.update_diff().unwrap();
+		assert!(!status.is_focus_on_diff());
+		assert!(status.focus == Focus::WorkDir);
+		assert!(status.index_wd.focused());
+
+		drain_pending(&status, &rx);
+		assert!(!status.anything_pending());
 	}
 
 	#[test]
