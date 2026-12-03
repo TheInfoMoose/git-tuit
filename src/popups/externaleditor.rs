@@ -237,7 +237,12 @@ fn consume_double_quoted(
 		}
 		if qch == '\\' {
 			if let Some(&(_, next_ch)) = chars.peek() {
-				if matches!(next_ch, '"' | '\\' | '$' | '`' | '\n') {
+				if next_ch == '\n' {
+					bail!(
+						"editor command must not contain line continuation"
+					);
+				}
+				if matches!(next_ch, '"' | '\\' | '$' | '`') {
 					chars.next();
 					value.push(next_ch);
 					continue;
@@ -284,12 +289,17 @@ fn next_shell_word(input: &str) -> Result<Option<(ShellWord, &str)>> {
 				consume_double_quoted(&mut chars, &mut value)?;
 			}
 			'\\' => {
-				saw_quote_or_escape = true;
 				if let Some((_, next_ch)) = chars.next() {
+					if next_ch == '\n' {
+						bail!(
+							"editor command must not contain line continuation"
+						);
+					}
 					value.push(next_ch);
 				} else {
 					value.push('\\');
 				}
+				saw_quote_or_escape = true;
 			}
 			';' | '&' | '|' | '<' | '>' | '(' | ')' | '\n' | '\r' => {
 				bail!(
@@ -1110,6 +1120,71 @@ mod tests {
 		for good in [
 			"sh -c 'printf ok > \"$1\" && true' sh",
 			"EDITOR_OPT=1 XDG_CONFIG_HOME=/home/testuser/.config nvim",
+		] {
+			assert!(
+				validate_editor_command(good).is_ok(),
+				"expected acceptance for {good:?}"
+			);
+		}
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t20c_rejects_posix_line_continuation_bypasses() {
+		use std::os::unix::fs::PermissionsExt;
+
+		for bad in [
+			"true \"$\\\n(./fake_editor)\"",
+			"PA\\\nTH=. fake_editor",
+			"FO\\\nO=1 ./fake_editor",
+			"\\\nFOO=1 ./fake_editor",
+		] {
+			assert!(
+				validate_editor_command(bad).is_err(),
+				"expected rejection for {bad:?}"
+			);
+		}
+
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("msg.txt");
+		let marker = dir.path().join("ran.marker");
+		std::fs::write(&file, "").unwrap();
+
+		let fake_editor = dir.path().join("fake_editor");
+		std::fs::write(
+			&fake_editor,
+			format!(
+				"#!/bin/sh\nprintf pwned > '{}'\n",
+				marker.display()
+			),
+		)
+		.unwrap();
+		let mut perms =
+			std::fs::metadata(&fake_editor).unwrap().permissions();
+		perms.set_mode(0o755);
+		std::fs::set_permissions(&fake_editor, perms).unwrap();
+
+		for cmd in [
+			"true \"$\\\n(./fake_editor)\"",
+			"PA\\\nTH=. fake_editor",
+			"FO\\\nO=1 ./fake_editor",
+		] {
+			assert!(
+				run_editor(cmd, dir.path(), &file).is_err(),
+				"expected run_editor rejection for {cmd:?}"
+			);
+		}
+		assert!(!marker.exists());
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t20c_allows_valid_escapes_and_single_quoted_backslash_newline()
+	{
+		for good in [
+			"sh -c 'printf ok > \"$1\"' sh",
+			"EDITOR_OPT=\"a\\$b\" nvim",
+			"sh -c 'printf \"%s\" \"\\\n\" > \"$1\"' sh",
 		] {
 			assert!(
 				validate_editor_command(good).is_ok(),
