@@ -28,6 +28,9 @@ pub enum HooksError {
 		"commit message exceeds maximum allowed size of {max} bytes"
 	)]
 	CommitMsgTooLarge { max: u64 },
+
+	#[error("invalid git ref name: {0:?}")]
+	InvalidRefName(String),
 }
 
 /// crate specific `Result` type

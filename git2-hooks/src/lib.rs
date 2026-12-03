@@ -167,6 +167,38 @@ impl PrePushRef {
 		)
 	}
 
+	/// Validate `local_ref` and `remote_ref` against whitespace,
+	/// control characters, and invalid git ref names.
+	pub fn validate(&self) -> Result<()> {
+		let local_is_delete =
+			self.local_oid.is_none() && self.local_ref == "(delete)";
+		if !local_is_delete {
+			Self::validate_ref_name(&self.local_ref)?;
+		}
+		Self::validate_ref_name(&self.remote_ref)?;
+		Ok(())
+	}
+
+	fn validate_ref_name(name: &str) -> Result<()> {
+		if name.is_empty()
+			|| name
+				.chars()
+				.any(|c| c.is_whitespace() || c.is_control())
+			|| !git2::Reference::is_valid_name(name)
+		{
+			return Err(HooksError::InvalidRefName(name.to_string()));
+		}
+		Ok(())
+	}
+
+	/// Validate every entry and build stdin content for the pre-push hook.
+	pub fn try_to_stdin(updates: &[Self]) -> Result<String> {
+		for update in updates {
+			update.validate()?;
+		}
+		Ok(Self::to_stdin(updates))
+	}
+
 	/// Build stdin content from a slice of updates (for pre-push hook)
 	pub fn to_stdin(updates: &[Self]) -> String {
 		let mut stdin = String::new();
@@ -344,7 +376,7 @@ pub fn hooks_pre_push(
 		_ => url,
 	};
 
-	let stdin_data = PrePushRef::to_stdin(updates);
+	let stdin_data = PrePushRef::try_to_stdin(updates)?;
 
 	hook.run_hook_os_str_with_stdin(
 		[remote_name, url],
@@ -1514,5 +1546,86 @@ os.symlink(target, sys.argv[1])
 			)
 			.is_err());
 		}
+	}
+
+	#[test]
+	fn t18c_pre_push_rejects_injected_ref_names() {
+		let (_td, repo) = repo_init();
+		let sentinel = repo.workdir().unwrap().join("sentinel");
+		let hook = b"#!/bin/sh\necho ran > sentinel\nexit 0\n";
+		create_hook(&repo, HOOK_PRE_PUSH, hook).unwrap();
+
+		let oid = repo.head().unwrap().target().unwrap();
+
+		let bad_cases = [
+			PrePushRef::new(
+				"refs/heads/main",
+				Some(oid),
+				"refs/heads/main\nrefs/heads/evil",
+				None,
+			),
+			PrePushRef::new(
+				"refs/heads/a b",
+				Some(oid),
+				"refs/heads/main",
+				None,
+			),
+			PrePushRef::new(
+				"refs/heads/main",
+				Some(oid),
+				"refs/heads/main\r",
+				None,
+			),
+			PrePushRef::new(
+				"refs/heads/main\0",
+				Some(oid),
+				"refs/heads/main",
+				None,
+			),
+			PrePushRef::new(
+				"refs/heads/a..b",
+				Some(oid),
+				"refs/heads/main",
+				None,
+			),
+		];
+
+		for bad in bad_cases {
+			let res = hooks_pre_push(
+				&repo,
+				None,
+				Some("origin"),
+				"https://example.com/repo.git",
+				&[bad],
+			);
+			assert!(
+				matches!(res, Err(HooksError::InvalidRefName(_))),
+				"expected InvalidRefName, got: {res:?}"
+			);
+			assert!(
+				!sentinel.exists(),
+				"pre-push hook must not execute for invalid ref names"
+			);
+		}
+
+		assert!(PrePushRef::new(
+			"(delete)",
+			None,
+			"refs/heads/old",
+			None
+		)
+		.validate()
+		.is_ok());
+
+		assert!(matches!(
+			PrePushRef::new(
+				"(delete)",
+				Some(oid),
+				"refs/heads/old",
+				None
+			)
+			.validate(),
+			Err(HooksError::InvalidRefName(_))
+		));
 	}
 }

@@ -77,6 +77,18 @@ fn advertised_remote_refs(
 	Ok(map)
 }
 
+fn validate_ref_name(name: &str) -> Result<()> {
+	if name.is_empty()
+		|| name.chars().any(|c| c.is_whitespace() || c.is_control())
+		|| !git2::Reference::is_valid_name(name)
+	{
+		return Err(crate::error::Error::Generic(format!(
+			"invalid git ref name: {name:?}"
+		)));
+	}
+	Ok(())
+}
+
 /// Determine the remote ref name for a branch push.
 ///
 /// Respects `push.default=upstream` config when set and upstream is configured.
@@ -90,7 +102,9 @@ fn get_remote_ref_for_push(
 	// For delete operations, always use the simple ref name
 	// regardless of push.default configuration
 	if delete {
-		return Ok(format!("refs/heads/{branch}"));
+		let remote_ref = format!("refs/heads/{branch}");
+		validate_ref_name(&remote_ref)?;
+		return Ok(remote_ref);
 	}
 
 	let repo = repo(repo_path)?;
@@ -102,6 +116,7 @@ fn get_remote_ref_for_push(
 		if let Ok(Some(upstream_ref)) =
 			get_branch_upstream_merge(repo_path, branch)
 		{
+			validate_ref_name(&upstream_ref)?;
 			return Ok(upstream_ref);
 		}
 		// If upstream strategy is set but no upstream is configured,
@@ -109,7 +124,9 @@ fn get_remote_ref_for_push(
 	}
 
 	// Default: push to remote branch with same name as local
-	Ok(format!("refs/heads/{branch}"))
+	let remote_ref = format!("refs/heads/{branch}");
+	validate_ref_name(&remote_ref)?;
+	Ok(remote_ref)
 }
 
 /// see `git2_hooks::hooks_commit_msg`
@@ -232,6 +249,8 @@ fn pre_push_branch_update(
 ) -> Result<PrePushRef> {
 	let repo = repo(repo_path)?;
 	let local_ref = format!("refs/heads/{branch_name}");
+	validate_ref_name(&local_ref)?;
+	validate_ref_name(remote_ref)?;
 	let local_oid = (!delete)
 		.then(|| {
 			repo.find_branch(branch_name, BranchType::Local)
@@ -259,6 +278,7 @@ fn pre_push_tag_updates(
 	let mut updates = Vec::with_capacity(tags.len());
 
 	for tag_ref in tags {
+		validate_ref_name(&tag_ref)?;
 		if let Ok(reference) = repo.find_reference(&tag_ref) {
 			let tag_oid = reference.target().or_else(|| {
 				reference.peel_to_commit().ok().map(|c| c.id())
@@ -514,5 +534,38 @@ exit 1
 		assert!(!response.is_successful());
 		assert_eq!(response.stdout, expected_stdin);
 		assert!(expected_stdin.contains("refs/heads/master"));
+	}
+
+	#[test]
+	fn t18c_upstream_merge_ref_injection_rejected() {
+		let (_td, repo) = repo_init().unwrap();
+		let root = repo.workdir().unwrap().to_path_buf();
+		let repo_path: RepoPath = root.into();
+		let branch =
+			repo.head().unwrap().shorthand().unwrap().to_string();
+
+		let mut config = repo.config().unwrap();
+		config.set_str("push.default", "upstream").unwrap();
+
+		let merge_key = format!("branch.{branch}.merge");
+
+		config
+			.set_str(&merge_key, "refs/heads/main\nrefs/heads/forged")
+			.unwrap();
+		assert!(get_remote_ref_for_push(&repo_path, &branch, false)
+			.is_err());
+
+		config.set_str(&merge_key, "refs/heads/bad ref").unwrap();
+		assert!(get_remote_ref_for_push(&repo_path, &branch, false)
+			.is_err());
+
+		config
+			.set_str(&merge_key, "refs/heads/upstream-main")
+			.unwrap();
+		assert_eq!(
+			get_remote_ref_for_push(&repo_path, &branch, false)
+				.unwrap(),
+			"refs/heads/upstream-main"
+		);
 	}
 }
