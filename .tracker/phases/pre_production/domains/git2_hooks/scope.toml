@@ -103,6 +103,6 @@ created_at = "2026-12-03T00:15:52Z"
 [[items.tasks]]
 id = "TASK-0161"
 title = "Validate pre-push Hook Ref Names (BUG-0023, re-queued 17E)"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-03T00:15:52Z"
