@@ -4,17 +4,22 @@ schema_version = 2
 id = "TASK-0174"
 type = "task"
 title = "Reset AsyncLog::current_head on fetch_helper Failure, Guard Pre-Spawn pending, and Add Error-Path Tests (BUG-0111)"
-status = "open"
+status = "closed"
 severity = "medium"
 scope_ref = "asyncgit"
 created_at = "2026-12-03T14:02:32Z"
-updated_at = "2026-12-03T14:02:32Z"
+updated_at = "2026-12-03T14:38:41Z"
 source_ref = "STEP 20D"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 3
 iteration_count = 1
+last_timer_session = "TASK-0174@2026-12-03T14:35:17Z"
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-03"
+commit = "490b12ff"
+summary = "STEP 20D: Reset `AsyncLog::current_head` on `fetch_helper` Failure, Guard Pre-Spawn `pending`, and Add Error-Path Tests (phased check PASS)"
