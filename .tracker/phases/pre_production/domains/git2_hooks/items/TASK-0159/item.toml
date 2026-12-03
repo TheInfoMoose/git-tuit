@@ -4,17 +4,22 @@ schema_version = 2
 id = "TASK-0159"
 type = "task"
 title = "Retry Hook Spawn on ETXTBSY (BUG-0102)"
-status = "open"
+status = "closed"
 severity = "medium"
 scope_ref = "git2_hooks"
 created_at = "2026-12-03T00:15:52Z"
-updated_at = "2026-12-03T00:15:52Z"
+updated_at = "2026-12-03T00:27:21Z"
 source_ref = "STEP 18A"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 2
 iteration_count = 1
+last_timer_session = "TASK-0159@2026-12-03T00:24:34Z"
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-03"
+commit = "dbf297cf"
+summary = "STEP 18A: Retry Hook Spawn on `ETXTBSY` (phased check PASS)"

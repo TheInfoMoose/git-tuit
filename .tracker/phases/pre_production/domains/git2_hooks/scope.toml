@@ -89,7 +89,7 @@ created_at = "2026-12-02T04:56:59Z"
 [[items.tasks]]
 id = "TASK-0159"
 title = "Retry Hook Spawn on ETXTBSY (BUG-0102)"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-03T00:15:52Z"
 
