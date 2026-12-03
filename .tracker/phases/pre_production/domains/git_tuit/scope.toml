@@ -1602,7 +1602,7 @@ created_at = "2026-12-03T14:02:32Z"
 [[items.tasks]]
 id = "TASK-0172"
 title = "Align git2-hooks gix-path, Drop Unused parking_lot_core, and Empty deny.toml Advisory Ignores (BUG-0109, TASK-0168)"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-03T14:02:32Z"
 

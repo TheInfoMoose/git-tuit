@@ -4,17 +4,22 @@ schema_version = 2
 id = "TASK-0172"
 type = "task"
 title = "Align git2-hooks gix-path, Drop Unused parking_lot_core, and Empty deny.toml Advisory Ignores (BUG-0109, TASK-0168)"
-status = "open"
+status = "closed"
 severity = "medium"
 scope_ref = "git_tuit"
 created_at = "2026-12-03T14:02:32Z"
-updated_at = "2026-12-03T14:02:32Z"
+updated_at = "2026-12-03T14:32:40Z"
 source_ref = "STEP 20B"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 4
 iteration_count = 1
+last_timer_session = "TASK-0172@2026-12-03T14:27:44Z"
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-03"
+commit = "9c1f0c4b"
+summary = "STEP 20B: Align `git2-hooks` `gix-path`, Drop Unused `parking_lot_core`, and Empty `deny.toml` Advisory Ignores (phased check PASS)"
