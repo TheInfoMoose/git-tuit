@@ -74,14 +74,35 @@ created_at = "2026-11-21T14:42:35Z"
 
 [[items.tasks]]
 id = "TASK-0155"
-title = "Safe Atomic COMMIT_EDITMSG Handling (BUG-0020)"
-status = "pending"
+title = "Deferred (BUG-0102 ETXTBSY race); re-queued as STEP 18B (BUG-0020)"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T04:56:59Z"
 
 [[items.tasks]]
 id = "TASK-0156"
-title = "Validate pre-push Hook Ref Names (BUG-0023)"
-status = "pending"
+title = "Deferred (BUG-0102 ETXTBSY race); re-queued as STEP 18C (BUG-0023)"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T04:56:59Z"
+
+[[items.tasks]]
+id = "TASK-0159"
+title = "Retry Hook Spawn on ETXTBSY (BUG-0102)"
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T00:15:52Z"
+
+[[items.tasks]]
+id = "TASK-0160"
+title = "Safe Atomic COMMIT_EDITMSG Handling (BUG-0020, re-queued 17D)"
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T00:15:52Z"
+
+[[items.tasks]]
+id = "TASK-0161"
+title = "Validate pre-push Hook Ref Names (BUG-0023, re-queued 17E)"
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T00:15:52Z"

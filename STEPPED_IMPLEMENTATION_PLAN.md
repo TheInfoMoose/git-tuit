@@ -43,7 +43,16 @@
 - **Neon** never commits, never edits this file, and never edits the forbidden paths. It files bugs and scope lapses as **pending** neb items.
 - **Two failures** on one step → the step is deferred. A step whose `PRE_GATE` then fails is deferred without running. Too many deferrals (`max(2, ⌈steps/3⌉)`) stop the phase early.
 
-**Phase goal (Phase 17):** close every parked `P1`/`P2` application security finding across `gitui`, `asyncgit`, and `git2-hooks` (`FEAT-0001`, `BUG-0025`, `BUG-0026`, `BUG-0021`, `BUG-0020`, `BUG-0023`, `BUG-0030`, `BUG-0035`) so untrusted repositories, symlinks, hook refspecs, and CLI arguments cannot execute repo-local editors, escape containment, create insecure temp files, or inject flags/refs.
+**Phase goal (Phase 18):** finish the blocked Phase 17 application security hardening (`BUG-0102` hook spawn `ETXTBSY` retry, re-queued `BUG-0020` safe atomic `COMMIT_EDITMSG`, and re-queued `BUG-0023` `pre-push` ref validation) and resolve all Phase 17 review follow-ups (`BUG-0103`–`BUG-0106`, `TASK-0158`) so external editors, global `includeIf "gitdir:..."` config, and git hooks are hardened without regressing valid POSIX/non-POSIX editor workflows.
+
+**Phase 18 format:** contract steps (outcome steps v2 with the TASK-0091 rule and a Tests list per step). Takes `BUG-0102` (bounded `ExecutableFileBusy` retry on hook spawn), re-queued `17D` -> `18B` (`BUG-0020`), re-queued `17E` -> `18C` (`BUG-0023`), `BUG-0106` + `TASK-0158` (repo-aware trusted config preserving global `includeIf "gitdir:..."` + positive global config test), and `BUG-0103` + `BUG-0104` + `BUG-0105` (drop unconditional `--` for canonical paths restoring `$1`, fix `~/` and `VAR=val` editor command validation, fallback system `PATH` when `PATH` is unset, and wire repo-aware trusted config into `ExternalEditorPopup`).
+
+**Phase 18 decisions (user, 2026-12-02):**
+- **D39 Scope:** finish blocked Phase 17 security items (`BUG-0102`, `BUG-0020`, `BUG-0023`) and all Phase 17 review follow-ups (`BUG-0103`–`BUG-0106`, `TASK-0158`) before starting supply-chain remediation (shifted to Phase 19).
+- **D40 Editor target argument (`BUG-0103`):** drop unconditional `--` before canonicalized target paths so standard POSIX `$1` editor wrappers and non-POSIX editors (`notepad.exe`, `joe`, `mg`) work; guard only relative dash-prefixed paths with `./` without shifting `$1`.
+- **D41 Global `includeIf` (`BUG-0106`):** add repo-aware `get_trusted_config_string(repo_path, key)` preserving global/XDG/system `[includeIf "gitdir:..."]` directives while strictly ignoring `Local`/`Worktree`/`App` config, and wire `ExternalEditorPopup` to it.
+
+_Phase 17 goal (partial pass, reviewed 2026-12-02; 17D and 17E deferred on `BUG-0102` and re-queued as 18B and 18C):_ close every parked `P1`/`P2` application security finding across `gitui`, `asyncgit`, and `git2-hooks` (`FEAT-0001`, `BUG-0025`, `BUG-0026`, `BUG-0021`, `BUG-0020`, `BUG-0023`, `BUG-0030`, `BUG-0035`) so untrusted repositories, symlinks, hook refspecs, and CLI arguments cannot execute repo-local editors, escape containment, create insecure temp files, or inject flags/refs.
 
 **Phase 17 format:** contract steps (outcome steps v2 with the TASK-0091 rule and a Tests list per step). Takes `FEAT-0001` (trusted global-only git config reader), `BUG-0025` + `BUG-0026` (external editor launch hardening, target containment, `--` option terminator), `BUG-0021` (`create_hook` `0o700` without `chmod` or `.unwrap()`), `BUG-0020` (atomic `0o600` non-symlink bounded `COMMIT_EDITMSG` with RAII cleanup and `OsStr` hook args), `BUG-0023` (`pre-push` ref name validation), and `BUG-0030` + `BUG-0035` (`--theme`, `-d`, and `-w` CLI path validation).
 
@@ -150,12 +159,11 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 
 | # | Step | Command | Scope | Target Files | Waits on |
 | :---: | :--- | :---: | :--- | :--- | :--- |
-| 1 | **STEP 17A** | `/goal` | Trusted Global-Only Git Config Reader (`FEAT-0001`) | `asyncgit/src/sync/config.rs`, `asyncgit/src/sync/mod.rs` | — |
-| 2 | **STEP 17B** | `/boost` | Harden External Editor Launch and Target Containment (`BUG-0025`, `BUG-0026`) | `src/popups/externaleditor.rs` | `STEP 17A` |
-| 3 | **STEP 17C** | `/goal` | Safe `create_hook` Permissions Without `chmod` or Unwraps (`BUG-0021`) | `git2-hooks/src/lib.rs`, `asyncgit/src/sync/hooks.rs` | — |
-| 4 | **STEP 17D** | `/boost` | Safe Atomic `COMMIT_EDITMSG` Handling (`BUG-0020`) | `git2-hooks/src/lib.rs`, `git2-hooks/src/error.rs`, `src/popups/commit.rs` | — |
-| 5 | **STEP 17E** | `/goal` | Validate `pre-push` Hook Ref Names (`BUG-0023`) | `git2-hooks/src/error.rs`, `git2-hooks/src/lib.rs`, `asyncgit/src/sync/hooks.rs` | — |
-| 6 | **STEP 17F** | `/goal` | Validate `--theme`, `-d`, and `-w` CLI Paths (`BUG-0030`, `BUG-0035`) | `src/args.rs` | — |
+| 1 | **STEP 18A** | `/goal` | Retry Hook Spawn on `ETXTBSY` (`BUG-0102`) | `git2-hooks/src/hookspath.rs` | — |
+| 2 | **STEP 18B** | `/boost` | Safe Atomic `COMMIT_EDITMSG` Handling (`BUG-0020`, re-queued `17D`) | `git2-hooks/src/lib.rs`, `git2-hooks/src/error.rs`, `src/popups/commit.rs` | `STEP 18A` |
+| 3 | **STEP 18C** | `/goal` | Validate `pre-push` Hook Ref Names (`BUG-0023`, re-queued `17E`) | `git2-hooks/src/error.rs`, `git2-hooks/src/lib.rs`, `asyncgit/src/sync/hooks.rs` | `STEP 18A` |
+| 4 | **STEP 18D** | `/goal` | Trusted Repo-Aware Global Config With `includeIf` and Positive Test (`BUG-0106`, `TASK-0158`) | `asyncgit/src/sync/config.rs`, `asyncgit/src/sync/mod.rs` | — |
+| 5 | **STEP 18E** | `/boost` | Fix External Editor `--`, `~/`/`VAR=val` Parsing, Unset `PATH`, and `includeIf` Wiring (`BUG-0103`, `BUG-0104`, `BUG-0105`, `BUG-0106`) | `src/popups/externaleditor.rs` | `STEP 18D` |
 
 ### Completed
 
@@ -282,6 +290,12 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 | **STEP 16C** | ✅ 230e8ca0 | `/goal` | Update `url` Lockfile Dependency Past `RUSTSEC-2026-0592` | `Cargo.lock` |
 | **STEP 16D** | ✅ 04e80763 | `/goal` | Align Linux `ci.yml`, `cd.yml`, and `Makefile` Parity | `.github/workflows/ci.yml`, `.github/workflows/cd.yml`, `Makefile` |
 | **STEP 16E** | ✅ f2b57dc5 | `/goal` | Remove Upstream `.github` Leftovers | `.github/FUNDING.yml`, `.github/stale.yml` |
+| **STEP 17A** | ✅ 0174030e | `/goal` | Trusted Global-Only Git Config Reader (`FEAT-0001`; follow-ups `BUG-0106`, `TASK-0158` in `18D`) | `asyncgit/src/sync/config.rs`, `asyncgit/src/sync/mod.rs` |
+| **STEP 17B** | ✅ b8577231 | `/boost` | Harden External Editor Launch and Target Containment (`BUG-0025`, `BUG-0026`; follow-ups `BUG-0103`–`BUG-0105` in `18E`) | `src/popups/externaleditor.rs` |
+| **STEP 17C** | ✅ 43e865dc | `/goal` | Safe `create_hook` Permissions Without `chmod` or Unwraps (`BUG-0021`) | `git2-hooks/src/lib.rs`, `asyncgit/src/sync/hooks.rs` |
+| STEP 17D | ↪ withdrawn | `/boost` | Deferred (`BUG-0102` `ETXTBSY` race); re-queued as `STEP 18B` (`BUG-0020`) | `git2-hooks/src/lib.rs`, `git2-hooks/src/error.rs`, `src/popups/commit.rs` |
+| STEP 17E | ↪ withdrawn | `/goal` | Deferred (`BUG-0102` `ETXTBSY` race); re-queued as `STEP 18C` (`BUG-0023`) | `git2-hooks/src/error.rs`, `git2-hooks/src/lib.rs`, `asyncgit/src/sync/hooks.rs` |
+| **STEP 17F** | ✅ e1918c76 | `/goal` | Validate `--theme`, `-d`, and `-w` CLI Paths (`BUG-0030`, `BUG-0035`) | `src/args.rs` |
 
 ### User Step: IMAGE
 
@@ -325,28 +339,28 @@ Outlines only (goal + step titles). Full step blocks are written in a fresh `pha
 - **D37 Styling & customizability:** finish full Amber CRT chrome across command bar, panes, tags, and popups alongside the unified role-based `theme.ron` loader (`D32`, `D33`); drop the base-less UI command-bar nag banner (`D34` dropped; `TASK-0140` closes without UI banner).
 - **D38 Multi-OS gate:** add macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) CI/CD and release builds strictly after Linux usability and full theming are signed off.
 
-- **Phase 18 — Zero-ignore supply-chain remediation (risky).** Goal: remove all remaining RustSec advisory ignores (`RUSTSEC-2025-0141` `bincode` and `RUSTSEC-2026-0574..0582` `heapless`) from the dependency graph and `deny.toml` while preserving syntax highlighting and git hash functionality.
+- **Phase 19 — Zero-ignore supply-chain remediation (risky).** Goal: remove all remaining RustSec advisory ignores (`RUSTSEC-2025-0141` `bincode` and `RUSTSEC-2026-0574..0582` `heapless`) from the dependency graph and `deny.toml` while preserving syntax highlighting and git hash functionality.
   - Done when: `heapless 0.8.0` is eliminated from the `faster-hex`/`gix` dependency tree; syntax highlighting loads syntaxes and themes without `bincode 1.x` (`RUSTSEC-2025-0141`); `deny.toml` sets `ignore = []`; `cargo deny check` and the full Linux `gnu`, `musl`, and MSRV `1.88` gates pass with zero advisory exceptions.
   - Steps: Eliminate `heapless 0.8` From the Dependency Graph · Replace the `bincode 1.x` Syntax Dump Dependency Path · Empty `deny.toml` Advisory Ignores and Verify Linux/MSRV Gates
-- **Phase 19 — Theme customizability: unified parser & semantic role tokens (risky).** Goal: replace the split patch/legacy theme loader and file-rewriting code with a single lenient `theme.ron` parser supporting mixed `Some(x)`/bare values and concise semantic role keys while keeping per-field overrides and upstream `~/.config/gitui/` compatibility.
+- **Phase 20 — Theme customizability: unified parser & semantic role tokens (risky).** Goal: replace the split patch/legacy theme loader and file-rewriting code with a single lenient `theme.ron` parser supporting mixed `Some(x)`/bare values and concise semantic role keys while keeping per-field overrides and upstream `~/.config/gitui/` compatibility.
   - Done when: one parser loads patch, legacy full-format, and mixed `Some`/bare `theme.ron` files per field (`BUG-0101`); semantic role keys fill their mapped `Theme` fields while explicit per-field keys win (`D32`); `gitui` never rewrites `theme.ron` on disk (`save_patch` removed, `D33`); remaining semantic style helpers (`commandbar_key`, `commandbar_splitter`, `section_header`, `info_title`, `FEAT-0003`) are wired and tested; `THEMES.md` documents role tokens and precedence (`TASK-0140` closes without UI banner).
   - Steps: Single Lenient Per-Field `theme.ron` Loader (`BUG-0101`) · Drop `save_patch` In-Place Theme Rewriting · Add Semantic Role Keys and Override Precedence · Add Remaining Semantic Theme Style Helpers (`FEAT-0003`) · Document Role Customization in `THEMES.md`
   - Dropped behavior: automatic in-place conversion of legacy `theme.ron` files (`save_patch`), and the previously planned command-bar nag banner for base-less `theme.ron` files (`D34`).
-- **Phase 20 — Full Amber CRT UI chrome migration (routine).** Goal: complete porting the Nebulous/Orrery Amber CRT aesthetic across the command bar, all workspace panes, tag labels, and all modal popups with zero `Color::Reset` holes or mixed border styles.
+- **Phase 21 — Full Amber CRT UI chrome migration (routine).** Goal: complete porting the Nebulous/Orrery Amber CRT aesthetic across the command bar, all workspace panes, tag labels, and all modal popups with zero `Color::Reset` holes or mixed border styles.
   - Done when: the command bar renders themed key badges and splitters (`FEAT-0005`, `P3-05`); all primary panes (`Status`, `Revlog`, `Files`, `Stashing`, `StashList`, `Details`, `Diff`, `SyntaxText`, `TextInput`) use the shared plain-border blocks, padded titles, and `section_header`/`info_title` helpers (`TASK-0008`, `P3-06`); unselected tag labels paint on the canvas instead of `Color::Reset` (`BUG-0100`); every `Clear`-based popup repaints `panel_bg` and uses `ui::popup_block`, fixing `MsgPopup::show_info` and `ExternalEditorPopup` styles (`TASK-0009`, `P3-07`, `FEAT-0002`).
   - Steps: Command Bar Key Badges and Splitters (`FEAT-0005`) · Migrate Status, Stashing, and Diff Panes (`TASK-0008` part 1) · Migrate Log, Details, and Files Panes + Tag Canvas Paint (`TASK-0008` part 2, `BUG-0100`) · Migrate Core Dialog, Input, and Editor Popups (`TASK-0009` part 1) · Migrate List, Remote, and Inspection Popups (`TASK-0009` part 2)
-- **Phase 21 — Linux usability polish, snapshots & Linux sign-off (routine).** Goal: resolve the remaining high/medium Linux usability bugs, update `insta` snapshots and `README.md` to match the completed Amber CRT UI, and sign off on the Linux release build before starting additional OS targets.
+- **Phase 22 — Linux usability polish, snapshots & Linux sign-off (routine).** Goal: resolve the remaining high/medium Linux usability bugs, update `insta` snapshots and `README.md` to match the completed Amber CRT UI, and sign off on the Linux release build before starting additional OS targets.
   - Done when: failed history loads surface an error instead of panicking in the rayon worker (`BUG-0075`); the command bar lays out cleanly on narrow terminals without blank leading rows (`BUG-0058`, `P2-24`); medium usability bugs (`BUG-0067` log selection vs pending restore, `BUG-0073` remote tag delete `pre-push` ref, `BUG-0081` blocked commit key consumption, `BUG-0082` `core.commentChar=auto`) are fixed; all `insta` snapshots and `README.md` reflect the finished Amber CRT UI (`TASK-0010`); user confirms Linux sign-off.
   - Steps: Surface History Load Failures Without Panicking (`BUG-0075`) · Command Bar Layout on Narrow Terminals (`BUG-0058`) · Log Selection Restore and Blocked Commit Key Polish (`BUG-0067`, `BUG-0081`) · Remote Tag `pre-push` Ref and `core.commentChar=auto` (`BUG-0073`, `BUG-0082`) · Update `insta` Snapshots and `README.md` for Linux Sign-Off (`TASK-0010`)
-- **Phase 22 — Cross-platform expansion: macOS & Windows (risky, gated on Phase 21 sign-off).** Goal: bring the hardened, usable, Amber-themed app to macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) with full CI build/lint/test/advisory parity and release packaging.
+- **Phase 23 — Cross-platform expansion: macOS & Windows (risky, gated on Phase 22 sign-off).** Goal: bring the hardened, usable, Amber-themed app to macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) with full CI build/lint/test/advisory parity and release packaging.
   - Done when: platform-conditional paths in `git2-hooks`, `asyncgit` (signing, credentials, paths), `clipboard`, `externaleditor`, and `args` compile and pass tests cleanly on macOS and Windows; `deny.toml` `[graph].targets` covers Linux (`gnu` + `musl`), macOS (`aarch64` + `x86_64`), and Windows (`x86_64-pc-windows-msvc`) with zero advisory ignores; `.github/workflows/ci.yml` runs Linux, macOS, and Windows matrices; `.github/workflows/cd.yml` builds and publishes release artifacts for Linux (`musl`), macOS (`aarch64` + `x86_64`), and Windows (`x86_64`).
   - Steps: Audit and Fix macOS/Windows Conditional Compilation & Security Paths · Expand `deny.toml` Target Graph to macOS and Windows · Add macOS (`aarch64` + `x86_64`) and Windows (`x86_64` MSVC) Jobs to `ci.yml` · Add macOS and Windows Release Packaging to `cd.yml`
 
 ### Open Questions
 
-- **Q1 (Phase 18, D36):** if `syntect` / `two-face` has no upstream release without `bincode 1.x`, do we switch syntax loading from `bincode` dumps to source `.sublime-syntax`/`.tmTheme` loading (`plist-load` / `yaml-load`), patch/fork, or swap highlighters? Ask at `/phase-plan 18` after checking crate options.
-- **Q2 (Phase 19, D32/D37):** exact semantic role key list and which `Theme` fields each role drives (e.g., `canvas`, `panel`, `primary`, `bright`, `dim`, `rule`, `alert`, `add`, `delete`). Ask at `/phase-plan 19`.
-- **Q3 (Phase 22, D38):** should Windows releases in `cd.yml` ship `.zip`/`.tar.gz` archives only, or also build an `.msi` installer via `wix/` (currently in `**Forbidden paths:**`)? Ask at `/phase-plan 22` after Linux sign-off.
+- **Q1 (Phase 19, D36):** if `syntect` / `two-face` has no upstream release without `bincode 1.x`, do we switch syntax loading from `bincode` dumps to source `.sublime-syntax`/`.tmTheme` loading (`plist-load` / `yaml-load`), patch/fork, or swap highlighters? Ask at `/phase-plan 19` after checking crate options.
+- **Q2 (Phase 20, D32/D37):** exact semantic role key list and which `Theme` fields each role drives (e.g., `canvas`, `panel`, `primary`, `bright`, `dim`, `rule`, `alert`, `add`, `delete`). Ask at `/phase-plan 20`.
+- **Q3 (Phase 23, D38):** should Windows releases in `cd.yml` ship `.zip`/`.tar.gz` archives only, or also build an `.msi` installer via `wix/` (currently in `**Forbidden paths:**`)? Ask at `/phase-plan 23` after Linux sign-off.
 
 ### Parked
 
@@ -7413,6 +7427,293 @@ Tests:
 
 [POST_GATE]
 cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn resolve_theme_path(' src/args.rs && grep -q 'fn resolve_repo_path(' src/args.rs && grep -q 'fn t17f_theme_rejects_traversal_and_accepts_filename' src/args.rs && grep -q 'fn t17f_repo_path_validates_gitdir_and_canonicalizes_workdir' src/args.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+## Phase 18: Complete Application Security & Phase 17 Review Fixes
+
+### STEP 18A: Retry Hook Spawn on `ETXTBSY`
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 18A: Retry `Command::spawn` briefly on `ErrorKind::ExecutableFileBusy` in `git2-hooks/src/hookspath.rs` so parallel hook creation and execution on Linux stop flaking with `ETXTBSY`.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - git2-hooks/src/hookspath.rs
+READ_ONLY_REFS:
+  - git2-hooks/src/hookspath.rs:153-274 (`HookPaths::run_hook_os_str_with_stdin`)
+  - git2-hooks/src/lib.rs:12-26 (`#![forbid(unsafe_code)]`, `#![deny(clippy::all, clippy::perf, clippy::pedantic, clippy::nursery)]`)
+  - neb: `BUG-0102`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not modify `COMMIT_EDITMSG` or `PrePushRef` code (handled in 18B/18C). Do not add crate dependencies or `unsafe` code.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: Spawning a hook script in `HookPaths::run_hook_os_str_with_stdin` recovers transparently from transient Linux `ETXTBSY` (`std::io::ErrorKind::ExecutableFileBusy`) errors without duplicating command arguments or delaying non-`ETXTBSY` errors.
+
+Contract & Behavior:
+  1. `git2-hooks/src/hookspath.rs`:
+     - In `HookPaths::run_hook_os_str_with_stdin`, configure `command` (`.args(args)`, `.current_dir(&self.pwd)`, `.with_no_window()`, `.stdin(...)`, `.stdout(...)`, `.stderr(...)`) once before the spawn attempt so retries never append duplicate arguments.
+     - Route `command.spawn()` through a private bounded retry helper (e.g., `spawn_with_etxtbsy_retry`) that retries only when `err.kind() == std::io::ErrorKind::ExecutableFileBusy`.
+     - Bound retries to a small fixed maximum with short sleeps (e.g., up to 10 retries with 5–10 ms backoff per retry, total wait well under 250 ms) so persistent `ExecutableFileBusy` fails promptly instead of hanging.
+     - Return `Ok(child)` immediately on success and return `Err(err)` immediately on the first attempt for every other `std::io::ErrorKind` (preserving the existing `ENOEXEC` shell fallback in `run_hook_os_str_with_stdin`).
+
+Must still work:
+  - Direct hook execution, `ENOEXEC` fallback to `sh_command().arg("--").arg(&hook)`, stdin piping (including hooks that close stdin early), signal termination (`HooksError::NoExitCode`), non-UTF-8 paths, and all existing `git2-hooks` and `asyncgit::sync::hooks` tests.
+
+Drops: none
+
+Tests:
+  - `t18a_spawn_retries_on_executable_file_busy` (`git2-hooks/src/hookspath.rs` `mod test`): invokes the private spawn retry helper with (a) a closure returning `ErrorKind::ExecutableFileBusy` twice then `Ok(42)` -> returns `Ok(42)` after 3 calls; (b) a closure returning `ErrorKind::NotFound` -> returns `Err(NotFound)` after exactly 1 call; (c) a closure always returning `ErrorKind::ExecutableFileBusy` -> stops at the bounded retry limit and returns `Err(ExecutableFileBusy)`.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'ExecutableFileBusy' git2-hooks/src/hookspath.rs && grep -q 'fn t18a_spawn_retries_on_executable_file_busy' git2-hooks/src/hookspath.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 18B: Safe Atomic `COMMIT_EDITMSG` Handling
+
+* **Recommended Command:** `/boost`
+
+```text
+[STEP_ID]
+STEP 18B: Harden `<git_dir>/COMMIT_EDITMSG` creation, cleanup, and read-back in `git2-hooks` and `CommitPopup` with non-symlink checks, atomic `0o600` creation, RAII cleanup, bounded reads, and `OsStr` args for `prepare-commit-msg` (re-queued `STEP 17D`).
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - git2-hooks/src/lib.rs
+  - git2-hooks/src/error.rs
+  - src/popups/commit.rs
+READ_ONLY_REFS:
+  - git2-hooks/src/lib.rs:49, 188-215, 294-341 (`HOOK_COMMIT_MSG_TEMP_FILE`, `hooks_commit_msg`, `hooks_prepare_commit_msg`)
+  - git2-hooks/src/hookspath.rs:143-149 (`HookPaths::run_hook_os_str`)
+  - git2-hooks/src/error.rs:1-23 (`HooksError`)
+  - src/popups/commit.rs:165-226, 1144-1174 (`show_editor`, `show_editor_with`, `t8j_no_verify_survives_editor`)
+  - src/main.rs:34-57 (`#![deny(clippy::unwrap_used, clippy::filetype_is_file, clippy::panic)]`)
+  - neb: `BUG-0020`, `TASK-0155`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not add new crate dependencies (`Cargo.toml` / `Cargo.lock` must stay untouched). Do not change `commit.template` or `PrePushRef` behavior.
+
+[PRE_GATE]
+grep -q 'ExecutableFileBusy' git2-hooks/src/hookspath.rs
+
+[MUTATION_SPEC]
+Goal: Creating, passing, reading back, and cleaning up `<git_dir>/COMMIT_EDITMSG` in `hooks_commit_msg`, `hooks_prepare_commit_msg`, and `CommitPopup::show_editor_with` refuses symlinks and non-regular files, creates the temp file atomically with mode `0o600`, guarantees cleanup on every exit path, caps read-back size at 1 MiB, and passes non-UTF-8 paths losslessly to `prepare-commit-msg` hooks.
+
+Contract & Behavior:
+  1. `git2-hooks/src/error.rs` and `git2-hooks/src/lib.rs`:
+     - Define `const MAX_COMMIT_MSG_BYTES: u64 = 1024 * 1024;` (1 MiB).
+     - Add descriptive error variant(s) to `HooksError` (e.g., `InvalidTempFile` / `CommitMsgTooLarge`, or structured variants with clear messages) for symlink/non-regular `COMMIT_EDITMSG` rejection and oversized commit message read-back.
+     - Both `hooks_commit_msg` and `hooks_prepare_commit_msg` must share one safe `COMMIT_EDITMSG` lifecycle:
+       a. Inspect `std::fs::symlink_metadata(&temp_file)`: if present and it is a symlink or not a regular file (`m.file_type().is_symlink() || !m.is_file()`), return `Err(...)` without modifying, following, or deleting the pre-existing path. If present and a regular file, remove it first.
+       b. Create `<git_dir>/COMMIT_EDITMSG` atomically with `OpenOptions::new().write(true).create_new(true)` and on Unix `.mode(0o600)`. Write `msg.as_bytes()` and close the handle before running the hook.
+       c. Attach an RAII drop guard immediately after creation so `<git_dir>/COMMIT_EDITMSG` is removed when leaving scope on success, hook rejection, error, or panic.
+       d. On read-back after the hook exits, re-check `std::fs::symlink_metadata(&temp_file)` (refuse if the hook replaced it with a symlink or non-regular file), read via `std::io::Read::take(MAX_COMMIT_MSG_BYTES + 1)` into a fresh buffer, fail with `Err(...)` (leaving `*msg` unchanged) if the read exceeds `MAX_COMMIT_MSG_BYTES`, and assign `*msg` only on success.
+     - In `hooks_prepare_commit_msg`, stop using `temp_file.as_os_str().to_string_lossy()` and `hook.run_hook(...)`; pass `[&OsStr]` (using `temp_file.as_os_str()`, `OsStr::new(source_str)`, and optional `OsStr::new(&oid_str)`) directly to `hook.run_hook_os_str(...)` so non-UTF-8 repository paths are preserved losslessly.
+  2. `src/popups/commit.rs` (`CommitPopup::show_editor_with`):
+     - Define `const MAX_COMMIT_MSG_BYTES: u64 = 1024 * 1024;` (1 MiB).
+     - Apply the same safe `<git_dir>/COMMIT_EDITMSG` lifecycle:
+       a. Check `std::fs::symlink_metadata(&file_path)`: refuse symlinks or non-regular files (`m.file_type().is_symlink() || !m.is_file()` — avoid `FileType::is_file()` because `clippy::filetype_is_file` is denied); remove an existing regular `COMMIT_EDITMSG` first.
+       b. Create atomically with `OpenOptions::new().write(true).create_new(true)` and on Unix `.mode(0o600)`.
+       c. Attach an RAII cleanup guard (`scopeguard::defer!` or drop guard) immediately after creation so `COMMIT_EDITMSG` is removed even when writing, `open_editor`, read-back, or prettifying fails.
+       d. After `open_editor` succeeds, re-check `std::fs::symlink_metadata(&file_path)` (refuse symlink or non-regular file), read with `Read::take(MAX_COMMIT_MSG_BYTES + 1)` rejecting sizes `> MAX_COMMIT_MSG_BYTES`, prettify, and update `self.input`.
+
+Must still work:
+  - All existing `commit-msg` and `prepare-commit-msg` hook tests (including hooks that alter `$1` and exit non-zero) and `CommitPopup::show_editor_with` (`t8j_no_verify_survives_editor`, including editors saving via in-place write or atomic rename to a regular file).
+
+Drops: none
+
+Tests:
+  - `t18b_commit_msg_refuses_symlink_sets_0600_and_cleans_up` (`git2-hooks/src/lib.rs` `mod tests`, `#[cfg(unix)]`): (a) plants a symlink at `<git_dir>/COMMIT_EDITMSG` pointing to an outside file and invokes both `hooks_commit_msg` and `hooks_prepare_commit_msg` -> both return `Err`, outside file is untouched, and symlink remains untouched; (b) runs a hook that checks `COMMIT_EDITMSG` mode -> asserts mode is `0o600` and `COMMIT_EDITMSG` no longer exists after return (both on success and on hook error).
+  - `t18b_commit_msg_bounded_read_and_non_utf8_prepare` (`git2-hooks/src/lib.rs` `mod tests`, `#[cfg(unix)]`): (a) runs a `commit-msg` hook that writes `> 1 MiB` to `$1` -> returns `Err`, keeps original `msg` unchanged, and removes `COMMIT_EDITMSG`; (b) runs a `commit-msg` hook that replaces `$1` with a symlink -> returns `Err` and keeps original `msg` unchanged; (c) on Linux (`#[cfg(target_os = "linux")]`), runs `hooks_prepare_commit_msg` in a repo path containing invalid UTF-8 bytes -> succeeds and reads back the altered message.
+  - `t18b_commit_popup_editmsg_safe_lifecycle` (`src/popups/commit.rs` `mod tests`, `#[cfg(unix)]`): drives `CommitPopup::show_editor_with`: (a) rejects a pre-existing symlink at `<git_dir>/COMMIT_EDITMSG` leaving target untouched; (b) observes `0o600` mode inside `open_editor` and verifies `COMMIT_EDITMSG` is deleted when `open_editor` returns `Err`; (c) rejects when `open_editor` writes `> 1 MiB` or replaces `COMMIT_EDITMSG` with a symlink, and removes `COMMIT_EDITMSG` afterward.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'MAX_COMMIT_MSG_BYTES' git2-hooks/src/lib.rs && grep -q 'MAX_COMMIT_MSG_BYTES' src/popups/commit.rs && grep -q 'fn t18b_commit_msg_refuses_symlink_sets_0600_and_cleans_up' git2-hooks/src/lib.rs && grep -q 'fn t18b_commit_msg_bounded_read_and_non_utf8_prepare' git2-hooks/src/lib.rs && grep -q 'fn t18b_commit_popup_editmsg_safe_lifecycle' src/popups/commit.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 18C: Validate `pre-push` Hook Ref Names
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 18C: Validate `local_ref` and `remote_ref` in `git2-hooks` and `asyncgit::sync::hooks` against whitespace, control characters, and invalid git ref names so crafted config or refs cannot forge extra `pre-push` stdin lines (re-queued `STEP 17E`).
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - git2-hooks/src/error.rs
+  - git2-hooks/src/lib.rs
+  - asyncgit/src/sync/hooks.rs
+READ_ONLY_REFS:
+  - git2-hooks/src/error.rs:1-23 (`HooksError`)
+  - git2-hooks/src/lib.rs:61-109, 257-282 (`PrePushRef`, `hooks_pre_push`)
+  - asyncgit/src/sync/hooks.rs:85-113, 198-278 (`get_remote_ref_for_push`, `hooks_pre_push`, `pre_push_branch_update`, `pre_push_tag_updates`)
+  - asyncgit/src/sync/tags.rs:158 (`git2::Reference::is_valid_name`)
+  - neb: `BUG-0023`, `TASK-0156`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Keep `PrePushRef::to_line` and `PrePushRef::to_stdin` signatures intact for existing callers. Do not alter `BUG-0073` remote tag delete flow (Phase 22).
+
+[PRE_GATE]
+grep -q 'ExecutableFileBusy' git2-hooks/src/hookspath.rs
+
+[MUTATION_SPEC]
+Goal: Crafted `branch.<name>.merge` values or `PrePushRef` entries containing newlines, spaces, control characters, or invalid git ref names are rejected with an error before any `pre-push` hook executes.
+
+Contract & Behavior:
+  1. `git2-hooks/src/error.rs` and `git2-hooks/src/lib.rs`:
+     - Add `HooksError::InvalidRefName(String)` with a clear display message.
+     - Add `PrePushRef::validate(&self) -> Result<()>` and `PrePushRef::try_to_stdin(updates: &[Self]) -> Result<String>`:
+       - Validate both `self.local_ref` and `self.remote_ref`: reject empty strings, any whitespace (`char::is_whitespace`), any control character (`char::is_control`, covering `\n`, `\r`, `\0`, `\t`), and any string failing `git2::Reference::is_valid_name(name)` — with the sole git-spec exception that `self.local_ref == "(delete)"` is permitted when `self.local_oid.is_none()`.
+       - `try_to_stdin` validates every entry in `updates` before assembling the stdin payload (same line format as `to_stdin`).
+     - In `hooks_pre_push`, call `PrePushRef::try_to_stdin(updates)?` before executing the hook so invalid ref names return `Err(HooksError::InvalidRefName(_))` and never spawn the hook script.
+  2. `asyncgit/src/sync/hooks.rs`:
+     - Validate ref names in `get_remote_ref_for_push` (specifically the `branch.<name>.merge` value returned when `push.default = upstream`, as well as the default `refs/heads/{branch}`), `pre_push_branch_update`, and `pre_push_tag_updates`: reject empty strings, whitespace, control characters, or names failing `git2::Reference::is_valid_name`, returning `Err(crate::error::Error::Generic(...))`.
+
+Must still work:
+  - Valid branch pushes, branch deletes (`local_oid: None`), `push.default = upstream` with valid `branch.<name>.merge` (e.g., `refs/heads/main`), tag pushes (`refs/tags/...`), empty `updates` slice, and all existing `pre-push` tests in `git2-hooks` and `asyncgit`.
+
+Drops: none
+
+Tests:
+  - `t18c_pre_push_rejects_injected_ref_names` (`git2-hooks/src/lib.rs` `mod tests`): installs a `pre-push` hook that creates a sentinel file if executed, then calls `hooks_pre_push` with (a) newline in `remote_ref` (`"refs/heads/main\nrefs/heads/evil"`), (b) space in `local_ref` (`"refs/heads/a b"`), (c) carriage return / NUL control characters, and (d) invalid ref (`"refs/heads/a..b"`) -> every call returns `Err(HooksError::InvalidRefName(_))` and the sentinel file is never created; also asserts `PrePushRef::new("(delete)", None, "refs/heads/old", None).validate()` is `Ok(())` while `PrePushRef::new("(delete)", Some(oid), "refs/heads/old", None).validate()` is `Err(_)`.
+  - `t18c_upstream_merge_ref_injection_rejected` (`asyncgit/src/sync/hooks.rs` `mod tests`): configures a temporary repo with `push.default = upstream` and sets `branch.<name>.merge` to `"refs/heads/main\nrefs/heads/forged"` and `"refs/heads/bad ref"` -> `get_remote_ref_for_push` returns `Err(_)`; setting a valid `"refs/heads/upstream-main"` returns `Ok("refs/heads/upstream-main".into())`.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'InvalidRefName' git2-hooks/src/error.rs && grep -q 'fn validate(' git2-hooks/src/lib.rs && grep -q 'fn try_to_stdin(' git2-hooks/src/lib.rs && grep -q 'fn t18c_pre_push_rejects_injected_ref_names' git2-hooks/src/lib.rs && grep -q 'fn t18c_upstream_merge_ref_injection_rejected' asyncgit/src/sync/hooks.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 18D: Trusted Repo-Aware Global Config With `includeIf` and Positive Test
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 18D: Add repo-aware `get_trusted_config_string(repo_path, key)` preserving global/XDG/system `includeIf "gitdir:..."` while ignoring repo-local/worktree config, and add an isolated child-process positive test for `get_global_config_string`.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - asyncgit/src/sync/config.rs
+  - asyncgit/src/sync/mod.rs
+READ_ONLY_REFS:
+  - asyncgit/src/sync/config.rs:110-227 (`get_config_string`, `get_global_config_string`, `get_config_string_from_config`, existing tests)
+  - asyncgit/src/sync/mod.rs:1-5, 64-67 (`#![deny(clippy::expect_used)]`, `pub use config::{...}`)
+  - asyncgit/src/revlog.rs:373-411 (`test_env_variables` isolated `current_exe()` child-process test pattern)
+  - neb: `BUG-0106`, `TASK-0158`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Keep `get_global_config_string(key: &str)`, `get_config_string`, and `get_config_string_repo` signatures and behaviors unchanged. Do not mutate process-wide env vars (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_*`) in the parent test process.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: Callers with a repository path can read trusted user/system git config (including global/XDG/system `[includeIf "gitdir:..."]` blocks) via `asyncgit::sync::get_trusted_config_string` without trusting `.git/config` or `.git/config.worktree`, and `get_global_config_string` is positively proven to return `Ok(Some(...))` from an isolated global config.
+
+Contract & Behavior:
+  1. `asyncgit/src/sync/config.rs`:
+     - Keep `pub fn get_global_config_string(key: &str) -> Result<Option<String>>` unchanged (`git2::Config::open_default()?`).
+     - Add `pub fn get_trusted_config_string(repo_path: &RepoPath, key: &str) -> Result<Option<String>>`:
+       - Opens the repository (`repo(repo_path)?`) and its config (`repo.config()?`) so `libgit2` evaluates `[includeIf "gitdir:..."]` directives in trusted configs against the repository path.
+       - Reads `key` strictly from trusted config levels (`git2::ConfigLevel::Global`, `XDG`, `System`, `ProgramData`) in git precedence order (highest trusted level winning, including entries from files included by those trusted levels via `[include]` or `[includeIf "gitdir:..."]`).
+       - Strictly ignores `Local` (`.git/config` and any files included from `.git/config`), `Worktree` (`.git/config.worktree`), and `App` levels: a repo-local setting for `key` must never be returned and must never shadow or mask a trusted global/XDG/system value.
+       - Returns `Ok(None)` when `key` is absent across all trusted levels (or has no value), `Ok(Some(value))` when present and valid UTF-8, and `Err(...)` only on genuine repo/config errors.
+       - No `.unwrap()` or `.expect()` in production code (`#![deny(clippy::expect_used)]`).
+  2. `asyncgit/src/sync/mod.rs`:
+     - Re-export `get_trusted_config_string` alongside `get_global_config_string` in `pub use config::{ ... };`.
+
+Must still work:
+  - `get_config_string`, `get_config_string_repo`, `get_global_config_string`, `untracked_files_config`, `push_default_strategy_config_repo`, and existing `test_get_config`, `t17a_global_config_ignores_repo_local`, and `t17a_config_reader_reads_standalone_config_file` tests.
+
+Drops: none
+
+Tests:
+  - `t18d_global_config_reads_some_in_isolated_home` (`asyncgit/src/sync/config.rs` `mod tests`, `#[cfg(unix)]`): spawns a child process via `std::env::current_exe()` (`--exact`) with temporary `HOME` containing `.gitconfig` defining `gitui.t18d.globalkey = "trusted-editor"`, clean temporary `XDG_CONFIG_HOME`, `GIT_CONFIG_NOSYSTEM=1`, and `GIT_CONFIG_GLOBAL` removed -> child asserts `get_global_config_string("gitui.t18d.globalkey")` returns `Ok(Some("trusted-editor".into()))`, missing key returns `Ok(None)`, and a repo-local key in a temp repo's `.git/config` returns `Ok(None)`.
+  - `t18d_trusted_config_honors_include_if_and_ignores_local` (`asyncgit/src/sync/config.rs` `mod tests`, `#[cfg(unix)]`): spawns an isolated child process with temporary `HOME/.gitconfig` setting `[gitui "t18d"] editor = "base-global"` and `[includeIf "gitdir:<canonical_match_dir>/"] path = <inc_file>` (where `<inc_file>` sets `[gitui "t18d"] editor = "include-if-editor"`), clean `XDG_CONFIG_HOME`, `GIT_CONFIG_NOSYSTEM=1`, and `GIT_CONFIG_GLOBAL` removed:
+    - Repo A inside `<canonical_match_dir>/repo_a` with repo-local `gitui.t18d.editor = "evil-local"` -> `get_trusted_config_string(&repo_a_path, "gitui.t18d.editor")` returns `Ok(Some("include-if-editor".into()))` while `get_config_string(&repo_a_path, "gitui.t18d.editor")` returns `Ok(Some("evil-local".into()))`.
+    - Repo B outside `<canonical_match_dir>/` with repo-local `gitui.t18d.editor = "evil-local"` and `gitui.t18d.localonly = "evil-only"` -> `get_trusted_config_string(&repo_b_path, "gitui.t18d.editor")` returns `Ok(Some("base-global".into()))` and `get_trusted_config_string(&repo_b_path, "gitui.t18d.localonly")` returns `Ok(None)`.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -qE 'pub fn get_trusted_config_string\b' asyncgit/src/sync/config.rs && grep -qE '\bget_trusted_config_string\b' asyncgit/src/sync/mod.rs && grep -q 'fn t18d_global_config_reads_some_in_isolated_home' asyncgit/src/sync/config.rs && grep -q 'fn t18d_trusted_config_honors_include_if_and_ignores_local' asyncgit/src/sync/config.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+### STEP 18E: Fix External Editor `--`, `~/`/`VAR=val` Parsing, Unset `PATH`, and `includeIf` Wiring
+
+* **Recommended Command:** `/boost`
+
+```text
+[STEP_ID]
+STEP 18E: Drop unconditional `--` before canonicalized editor target paths, accept unquoted `~/...` and `VAR=val ...` Unix editor commands while rejecting env-prefixed relative paths, fall back to absolute system `PATH` when `PATH` is unset, and wire `get_trusted_config_string` in `src/popups/externaleditor.rs`.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - src/popups/externaleditor.rs
+READ_ONLY_REFS:
+  - src/popups/externaleditor.rs:54-314, 387-706 (`open_file_in_editor`, `validate_editor_command`, `sanitize_path`, `run_editor_with_path`, existing tests)
+  - asyncgit/src/sync/config.rs (`get_trusted_config_string` from STEP 18D)
+  - src/main.rs:34-57 (`#![deny(clippy::unwrap_used, clippy::filetype_is_file, clippy::panic)]`)
+  - neb: `BUG-0103`, `BUG-0104`, `BUG-0105`, `BUG-0106`
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not change `ExternalEditorPopup::draw` styling (deferred to Phase 21) or break `resolve_contained_target` containment or `EnterAlternateScreen` drop guard. Do not mutate process-wide env vars in unit tests.
+
+[PRE_GATE]
+grep -qE 'pub fn get_trusted_config_string\b' asyncgit/src/sync/config.rs && grep -qE '\bget_trusted_config_string\b' asyncgit/src/sync/mod.rs
+
+[MUTATION_SPEC]
+Goal: External editor launch honors global `includeIf "gitdir:..."` `core.editor`, passes canonicalized target paths directly as `$1` (restoring POSIX wrappers and non-POSIX editors while guarding relative dash-prefixed paths without `--`), accepts valid `~/...` and `VAR=val ...` commands while blocking env-prefixed relative paths, and succeeds when `PATH` is unset.
+
+Contract & Behavior:
+  1. `src/popups/externaleditor.rs` — wire repo-aware trusted config (`BUG-0106`):
+     - Replace `get_global_config_string("core.editor")` in `ExternalEditorPopup::open_file_in_editor` (and `t17b_editor_selection_ignores_repo_local_and_empty_env`) with `get_trusted_config_string(repo, "core.editor")`.
+  2. `src/popups/externaleditor.rs` — restore `$1` target argument without unconditional `--` (`BUG-0103`, D40):
+     - Remove the unconditional `"--"` argument before the target path in both Unix (`run_editor_with_path`) and non-Unix (`open_file_in_editor`) launch branches so canonicalized target paths are passed directly as `$1` (or the sole file argument on non-Unix).
+     - Guard any relative target path whose string/bytes start with `'-'` by normalizing it with a `./` prefix (e.g., `Path::new(".").join(path)`) before passing it to the editor, so a dash-prefixed relative path cannot be misinterpreted as an option flag without injecting `"--"` or shifting `$1`. Canonicalized paths from `resolve_contained_target` are always absolute and passed verbatim.
+     - Restore `test_run_editor_quoted_command` to `"sh -c 'printf edited > \"$1\"' sh"`.
+     - Replace `t17b_run_editor_passes_option_terminator` with `t18e_run_editor_passes_target_as_arg1_and_guards_dash_path`.
+  3. `src/popups/externaleditor.rs` — shell-aware executable validation (`BUG-0104`):
+     - Update command extraction and validation for Unix (`validate_editor_command`) to tokenize leading shell words respecting single and double quotes (rejecting unclosed quotes):
+       - Skip any leading valid shell env-var assignment tokens (`NAME=VALUE`, where `NAME` starts with ASCII alphabetic or `'_'`, continues with ASCII alphanumeric or `'_'`, is immediately followed by `'='`, and `VALUE` may contain quoted substrings including spaces or slashes such as `FOO="a b/c"` or `XDG_CONFIG_HOME=/home/testuser/.config`).
+       - Extract the executable token immediately after any leading env assignments; reject if no executable token remains (e.g., `"FOO=1"` alone).
+       - Validate that executable token: reject empty, NUL bytes, and any `..` path component (including `~/../evil`); accept clean absolute paths (`/usr/bin/vim`, `"/opt/my editor/vim"`), bare binary names with no `/` or `\` (`nvim`, `code`, `sh`), and **unquoted** Unix `~/...` paths with a non-empty remainder after `~/` and no `..` component (e.g., `~/.local/bin/nvim`, `~/bin/editor --wait`).
+       - Reject quoted tilde paths (`'~/bin/nvim'`, `"~/bin/nvim"`, because POSIX `sh` does not expand `~` inside quotes), relative paths with separators (`./fake_editor`, `../fake_editor`, `bin/fake_editor`), and env-prefixed relative paths (`FOO=1 ./fake_editor`, `FOO="a b" ./fake_editor`, `X=1 bin/ed`).
+     - Keep non-Unix executable validation strict (clean absolute paths or bare binary names; no relative separators or `..`).
+  4. `src/popups/externaleditor.rs` — unset `PATH` fallback (`BUG-0105`):
+     - In `sanitize_path(raw_path: Option<&OsStr>) -> Result<OsString>`:
+       - When `raw_path` is `None` (unset `PATH`), on Unix (`#[cfg(unix)]`) return a safe absolute-only default system `PATH` (`"/usr/bin:/bin"`); on non-Unix return empty `OsString`.
+       - When `raw_path` is `Some(raw)`, keep strict absolute-only filtering so `Some("")` or `Some(".:relative")` still sanitizes to empty `OsString` and fails closed.
+
+Must still work:
+  - Repo-local `core.editor` rejection, empty-env fallthrough, CWD-hijack rejection (`t17b_editor_rejects_relative_path_and_cwd_hijack`), target containment (`t17b_target_path_containment`), quoted commands with `$1` (`test_run_editor_quoted_command`), non-zero exit reporting (`test_run_editor_nonzero_exit_is_error`), and `ExternalEditorPopup::draw`.
+
+Drops:
+  - Unconditional leading `--` argument before the canonicalized editor target path (reverted per user decision D40 / `BUG-0103`; canonicalized paths never start with `-`, restoring standard POSIX `$1` editor wrappers and non-POSIX editors).
+
+Tests:
+  - `t18e_run_editor_passes_target_as_arg1_and_guards_dash_path` (`src/popups/externaleditor.rs` `mod tests`, `#[cfg(unix)]`): (a) runs `run_editor` with a command recording `$#` and `$1` and writing `"edited"` to `$1` -> asserts `$# == 1`, `$1` equals the target path (no `--`), and file contains `"edited"`; (b) creates `-dash.txt` in `dir.path()` and invokes `run_editor` with `Path::new("-dash.txt")` -> asserts `$# == 1`, `$1` does not start with `'-'`, and `-dash.txt` contains `"edited"`.
+  - `t18e_validate_editor_allows_tilde_and_env_prefix_rejects_env_relative` (`src/popups/externaleditor.rs` `mod tests`, `#[cfg(unix)]`): asserts `validate_editor_command` accepts `"~/.local/bin/nvim"`, `"~/bin/editor --wait"`, `"XDG_CONFIG_HOME=/home/testuser/.config nvim"`, `"VIMRUNTIME=/opt/vim FOO=\"a b/c\" /usr/bin/vim -u NONE"`, and `"FOO=1 ~/bin/ed"`, and rejects `"FOO=1 ./fake_editor"`, `"FOO=\"a b\" ./fake_editor"`, `"X=1 bin/ed"`, `"FOO=1"`, `"~/../evil"`, `"~/"`, `"'~/bin/nvim'"`, and `"\"~/bin/nvim\""`; also runs `run_editor` with `"FOO=1 ./fake_editor"` against an executable `fake_editor` in `dir.path()` -> returns `Err` without executing it.
+  - `t18e_unset_path_falls_back_to_system_dirs` (`src/popups/externaleditor.rs` `mod tests`, `#[cfg(unix)]`): asserts `sanitize_path(None)` is non-empty with every entry absolute (covering `/usr/bin` and `/bin`), `sanitize_path(Some(OsStr::new(".:relative")))` is empty, and `run_editor_with_path("sh -c 'printf ok > \"$1\"' sh", dir.path(), &file, None)` succeeds and writes `"ok"` to `&file`.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'get_trusted_config_string' src/popups/externaleditor.rs && grep -q 'fn t18e_run_editor_passes_target_as_arg1_and_guards_dash_path' src/popups/externaleditor.rs && grep -q 'fn t18e_validate_editor_allows_tilde_and_env_prefix_rejects_env_relative' src/popups/externaleditor.rs && grep -q 'fn t18e_unset_path_falls_back_to_system_dirs' src/popups/externaleditor.rs
 
 [HALT_INVARIANT]
 Halt immediately after POST_GATE exits 0 and report verification status.
