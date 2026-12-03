@@ -1,4 +1,4 @@
-msrv = "1.88.0"
+msrv = "1.95.0"
 cognitive-complexity-threshold = 18
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

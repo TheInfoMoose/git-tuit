@@ -237,8 +237,11 @@ pub fn get_status(
 				|change_ref: gix::diff::index::ChangeRef<'_, '_>,
 				 _: &gix::index::State,
 				 _: &gix::index::State|
-				 -> Result<gix::diff::index::Action> {
-					let path = change_ref.fields().0.to_string();
+				 -> std::result::Result<
+					gix::diff::index::Action,
+					gix::Error,
+				> {
+					let path = change_ref.location().to_string();
 					let status = change_ref.into();
 
 					res.push(StatusItem { path, status });

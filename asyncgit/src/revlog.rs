@@ -176,14 +176,15 @@ impl AsyncLog {
 		rayon_core::spawn(move || {
 			scope_time!("async::revlog");
 
-			Self::fetch_helper(
+			if let Err(e) = Self::fetch_helper(
 				&repo_path,
 				&arc_current,
 				&arc_background,
 				&sender,
 				filter,
-			)
-			.expect("failed to fetch");
+			) {
+				log::error!("fetch_helper: {e}");
+			}
 
 			arc_pending.store(false, Ordering::Relaxed);
 
@@ -316,9 +317,9 @@ impl AsyncLog {
 	}
 
 	fn notify(sender: &Sender<AsyncGitNotification>) {
-		sender
-			.send(AsyncGitNotification::Log)
-			.expect("error sending");
+		if let Err(e) = sender.send(AsyncGitNotification::Log) {
+			log::error!("send log error: {e}");
+		}
 	}
 }
 

@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rust: [stable, "1.88"]
+        rust: [stable, "1.95"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
     steps:
