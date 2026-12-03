@@ -1539,6 +1539,6 @@ created_at = "2026-12-02T04:56:59Z"
 [[items.tasks]]
 id = "TASK-0163"
 title = "Fix External Editor --, ~//VAR=val Parsing, Unset PATH, and includeIf Wiring (BUG-0103, BUG-0104, BUG-0105, BUG-0106)"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-03T00:15:52Z"
