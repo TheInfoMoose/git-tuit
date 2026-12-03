@@ -29,7 +29,8 @@ mod error;
 mod hookspath;
 
 use std::{
-	fs::File,
+	ffi::OsStr,
+	fs::{File, OpenOptions},
 	io::{Read, Write},
 	path::{Path, PathBuf},
 };
@@ -47,6 +48,75 @@ pub const HOOK_PREPARE_COMMIT_MSG: &str = "prepare-commit-msg";
 pub const HOOK_PRE_PUSH: &str = "pre-push";
 
 const HOOK_COMMIT_MSG_TEMP_FILE: &str = "COMMIT_EDITMSG";
+const MAX_COMMIT_MSG_BYTES: u64 = 1024 * 1024;
+
+struct CommitEditMsgFile {
+	path: PathBuf,
+}
+
+impl CommitEditMsgFile {
+	fn create(path: PathBuf, content: &[u8]) -> Result<Self> {
+		match std::fs::symlink_metadata(&path) {
+			Ok(meta) => {
+				if meta.file_type().is_symlink() || !meta.is_file() {
+					return Err(HooksError::InvalidTempFile(path));
+				}
+				std::fs::remove_file(&path)?;
+			}
+			Err(err)
+				if err.kind() == std::io::ErrorKind::NotFound => {}
+			Err(err) => return Err(err.into()),
+		}
+
+		let mut opts = OpenOptions::new();
+		opts.write(true).create_new(true);
+		#[cfg(unix)]
+		{
+			use std::os::unix::fs::OpenOptionsExt;
+			opts.mode(0o600);
+		}
+		let mut file = opts.open(&path)?;
+		let guard = Self { path };
+		file.write_all(content)?;
+		drop(file);
+		Ok(guard)
+	}
+
+	fn path(&self) -> &Path {
+		&self.path
+	}
+
+	fn read_back(&self) -> Result<String> {
+		let meta = std::fs::symlink_metadata(&self.path)?;
+		if meta.file_type().is_symlink() || !meta.is_file() {
+			return Err(HooksError::InvalidTempFile(
+				self.path.clone(),
+			));
+		}
+
+		let file = File::open(&self.path)?;
+		let mut buf = Vec::new();
+		file.take(MAX_COMMIT_MSG_BYTES + 1).read_to_end(&mut buf)?;
+		if u64::try_from(buf.len()).unwrap_or(u64::MAX)
+			> MAX_COMMIT_MSG_BYTES
+		{
+			return Err(HooksError::CommitMsgTooLarge {
+				max: MAX_COMMIT_MSG_BYTES,
+			});
+		}
+
+		let text = String::from_utf8(buf).map_err(|err| {
+			std::io::Error::new(std::io::ErrorKind::InvalidData, err)
+		})?;
+		Ok(text)
+	}
+}
+
+impl Drop for CommitEditMsgFile {
+	fn drop(&mut self) {
+		let _ = std::fs::remove_file(&self.path);
+	}
+}
 
 /// Check if a given hook is present considering config/paths and optional extra paths.
 pub fn hook_available(
@@ -202,14 +272,15 @@ pub fn hooks_commit_msg(
 		return Ok(HookResult::NoHookFound);
 	}
 
-	let temp_file = hook.git.join(HOOK_COMMIT_MSG_TEMP_FILE);
-	File::create(&temp_file)?.write_all(msg.as_bytes())?;
+	let temp_file = CommitEditMsgFile::create(
+		hook.git.join(HOOK_COMMIT_MSG_TEMP_FILE),
+		msg.as_bytes(),
+	)?;
 
-	let res = hook.run_hook_os_str([&temp_file])?;
+	let res = hook.run_hook_os_str([temp_file.path()])?;
 
 	// load possibly altered msg
-	msg.clear();
-	File::open(temp_file)?.read_to_string(msg)?;
+	*msg = temp_file.read_back()?;
 
 	Ok(res)
 }
@@ -304,38 +375,37 @@ pub fn hooks_prepare_commit_msg(
 		return Ok(HookResult::NoHookFound);
 	}
 
-	let temp_file = hook.git.join(HOOK_COMMIT_MSG_TEMP_FILE);
-	File::create(&temp_file)?.write_all(msg.as_bytes())?;
+	let temp_file = CommitEditMsgFile::create(
+		hook.git.join(HOOK_COMMIT_MSG_TEMP_FILE),
+		msg.as_bytes(),
+	)?;
 
-	let temp_file_path = temp_file.as_os_str().to_string_lossy();
+	let source_str = match source {
+		PrepareCommitMsgSource::Message => "message",
+		PrepareCommitMsgSource::Template => "template",
+		PrepareCommitMsgSource::Merge => "merge",
+		PrepareCommitMsgSource::Squash => "squash",
+		PrepareCommitMsgSource::Commit(_) => "commit",
+	};
 
-	let vec = vec![
-		temp_file_path.as_ref(),
-		match source {
-			PrepareCommitMsgSource::Message => "message",
-			PrepareCommitMsgSource::Template => "template",
-			PrepareCommitMsgSource::Merge => "merge",
-			PrepareCommitMsgSource::Squash => "squash",
-			PrepareCommitMsgSource::Commit(_) => "commit",
-		},
-	];
-	let mut args = vec;
-
-	let id = if let PrepareCommitMsgSource::Commit(id) = &source {
+	let oid_str = if let PrepareCommitMsgSource::Commit(id) = &source
+	{
 		Some(id.to_string())
 	} else {
 		None
 	};
 
-	if let Some(id) = &id {
-		args.push(id);
+	let mut args: Vec<&OsStr> =
+		vec![temp_file.path().as_os_str(), OsStr::new(source_str)];
+
+	if let Some(id) = &oid_str {
+		args.push(OsStr::new(id));
 	}
 
-	let res = hook.run_hook(args.as_slice())?;
+	let res = hook.run_hook_os_str(args.as_slice())?;
 
 	// load possibly altered msg
-	msg.clear();
-	File::open(temp_file)?.read_to_string(msg)?;
+	*msg = temp_file.read_back()?;
 
 	Ok(res)
 }
@@ -1286,5 +1356,163 @@ exit 0
 			.unwrap();
 		let res = create_hook(&repo, HOOK_PRE_COMMIT, hook);
 		assert!(res.is_err());
+	}
+
+	#[test]
+	#[cfg(unix)]
+	fn t18b_commit_msg_refuses_symlink_sets_0600_and_cleans_up() {
+		use std::os::unix::fs::symlink;
+
+		// (a) Pre-existing symlink is refused without modifying target or symlink
+		let (td, repo) = repo_init();
+		let hook =
+			b"#!/bin/sh\necho 'overwritten' > \"$1\"\nexit 0\n";
+		create_hook(&repo, HOOK_COMMIT_MSG, hook).unwrap();
+		create_hook(&repo, HOOK_PREPARE_COMMIT_MSG, hook).unwrap();
+
+		let outside_file = td.path().join("outside-target.txt");
+		std::fs::write(&outside_file, "untouched").unwrap();
+		let temp_file = repo.path().join(HOOK_COMMIT_MSG_TEMP_FILE);
+		symlink(&outside_file, &temp_file).unwrap();
+
+		let mut msg = String::from("initial");
+		let res = hooks_commit_msg(&repo, None, &mut msg);
+		assert!(res.is_err());
+		assert_eq!(msg, "initial");
+		assert_eq!(
+			std::fs::read_to_string(&outside_file).unwrap(),
+			"untouched"
+		);
+		assert!(std::fs::symlink_metadata(&temp_file)
+			.unwrap()
+			.file_type()
+			.is_symlink());
+
+		let res = hooks_prepare_commit_msg(
+			&repo,
+			None,
+			PrepareCommitMsgSource::Message,
+			&mut msg,
+		);
+		assert!(res.is_err());
+		assert_eq!(msg, "initial");
+		assert_eq!(
+			std::fs::read_to_string(&outside_file).unwrap(),
+			"untouched"
+		);
+		assert!(std::fs::symlink_metadata(&temp_file)
+			.unwrap()
+			.file_type()
+			.is_symlink());
+
+		std::fs::remove_file(&temp_file).unwrap();
+
+		// (b) Mode is 0o600 and COMMIT_EDITMSG is cleaned up on success and error
+		let mode_hook = b"#!/usr/bin/env python3
+import os, stat, sys
+mode = stat.S_IMODE(os.lstat(sys.argv[1]).st_mode)
+print(f'{mode:04o}')
+sys.exit(0)
+";
+		create_hook(&repo, HOOK_COMMIT_MSG, mode_hook).unwrap();
+
+		let mut msg = String::from("check mode");
+		let res = hooks_commit_msg(&repo, None, &mut msg).unwrap();
+		let HookResult::Run(response) = res else {
+			unreachable!("expected hook run");
+		};
+		assert!(response.is_successful());
+		assert_eq!(response.stdout.trim(), "0600");
+		assert!(std::fs::symlink_metadata(&temp_file).is_err());
+
+		let fail_hook = b"#!/bin/sh\nexit 1\n";
+		create_hook(&repo, HOOK_COMMIT_MSG, fail_hook).unwrap();
+		let res = hooks_commit_msg(&repo, None, &mut msg).unwrap();
+		assert!(!res.is_successful());
+		assert!(std::fs::symlink_metadata(&temp_file).is_err());
+
+		let err_hook = b"#!/bin/sh\nkill -9 $$\n";
+		create_hook(&repo, HOOK_COMMIT_MSG, err_hook).unwrap();
+		let res = hooks_commit_msg(&repo, None, &mut msg);
+		assert!(res.is_err());
+		assert!(std::fs::symlink_metadata(&temp_file).is_err());
+	}
+
+	#[test]
+	#[cfg(unix)]
+	fn t18b_commit_msg_bounded_read_and_non_utf8_prepare() {
+		// (a) Hook writing > 1 MiB returns Err, keeps msg unchanged, cleans up
+		let (_td, repo) = repo_init();
+		let big_hook = b"#!/usr/bin/env python3
+import sys
+with open(sys.argv[1], 'wb') as f:
+    f.write(b'a' * (1024 * 1024 + 1))
+";
+		create_hook(&repo, HOOK_COMMIT_MSG, big_hook).unwrap();
+
+		let mut msg = String::from("original");
+		let res = hooks_commit_msg(&repo, None, &mut msg);
+		assert!(res.is_err());
+		assert_eq!(msg, "original");
+		assert!(std::fs::symlink_metadata(
+			repo.path().join(HOOK_COMMIT_MSG_TEMP_FILE)
+		)
+		.is_err());
+
+		// (b) Hook replacing $1 with a symlink returns Err and keeps msg unchanged
+		let outside = repo.path().join("outside_target");
+		std::fs::write(&outside, "secret").unwrap();
+		let symlink_hook = b"#!/usr/bin/env python3
+import os, sys
+target = os.path.join(os.path.dirname(sys.argv[1]), 'outside_target')
+os.unlink(sys.argv[1])
+os.symlink(target, sys.argv[1])
+";
+		create_hook(&repo, HOOK_COMMIT_MSG, symlink_hook).unwrap();
+
+		let mut msg = String::from("keep-me");
+		let res = hooks_commit_msg(&repo, None, &mut msg);
+		assert!(res.is_err());
+		assert_eq!(msg, "keep-me");
+		assert!(std::fs::symlink_metadata(
+			repo.path().join(HOOK_COMMIT_MSG_TEMP_FILE)
+		)
+		.is_err());
+		assert_eq!(
+			std::fs::read_to_string(&outside).unwrap(),
+			"secret"
+		);
+
+		// (c) On Linux, prepare-commit-msg works in a repo path with invalid UTF-8 bytes
+		#[cfg(target_os = "linux")]
+		{
+			use std::os::unix::ffi::OsStrExt;
+
+			let td = TempDir::new().unwrap();
+			let non_utf8_dir = td
+				.path()
+				.join(OsStr::from_bytes(b"repo-\xff-nonutf8"));
+			std::fs::create_dir(&non_utf8_dir).unwrap();
+			let repo = Repository::init(&non_utf8_dir).unwrap();
+
+			let hook = b"#!/bin/sh\nprintf 'prepared:%s\\n' \"$2\" > \"$1\"\nexit 0\n";
+			create_hook(&repo, HOOK_PREPARE_COMMIT_MSG, hook)
+				.unwrap();
+
+			let mut msg = String::from("draft");
+			let res = hooks_prepare_commit_msg(
+				&repo,
+				None,
+				PrepareCommitMsgSource::Message,
+				&mut msg,
+			)
+			.unwrap();
+			assert!(res.is_successful());
+			assert_eq!(msg, "prepared:message\n");
+			assert!(std::fs::symlink_metadata(
+				repo.path().join(HOOK_COMMIT_MSG_TEMP_FILE)
+			)
+			.is_err());
+		}
 	}
 }

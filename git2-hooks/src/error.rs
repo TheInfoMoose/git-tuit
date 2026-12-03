@@ -17,6 +17,17 @@ pub enum HooksError {
 
 	#[error("hook process terminated by signal without exit code")]
 	NoExitCode,
+
+	#[error(
+		"refusing to use non-regular or symlink commit message file: {}",
+		.0.display()
+	)]
+	InvalidTempFile(std::path::PathBuf),
+
+	#[error(
+		"commit message exceeds maximum allowed size of {max} bytes"
+	)]
+	CommitMsgTooLarge { max: u64 },
 }
 
 /// crate specific `Result` type

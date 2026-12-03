@@ -66,6 +66,7 @@ pub struct CommitPopup {
 }
 
 const FIRST_LINE_LIMIT: usize = 50;
+const MAX_COMMIT_MSG_BYTES: u64 = 1024 * 1024;
 
 impl CommitPopup {
 	///
@@ -186,8 +187,35 @@ impl CommitPopup {
 		let file_path = sync::repo_dir(&self.repo.borrow())?
 			.join("COMMIT_EDITMSG");
 
+		match std::fs::symlink_metadata(&file_path) {
+			std::result::Result::Ok(meta) => {
+				if meta.file_type().is_symlink() || !meta.is_file() {
+					bail!(
+						"refusing to use non-regular or symlink COMMIT_EDITMSG: {}",
+						file_path.display()
+					);
+				}
+				std::fs::remove_file(&file_path)?;
+			}
+			Err(err)
+				if err.kind() == std::io::ErrorKind::NotFound => {}
+			Err(err) => return Err(err.into()),
+		}
+
+		let mut opts = std::fs::OpenOptions::new();
+		opts.write(true).create_new(true);
+		#[cfg(unix)]
 		{
-			let mut file = File::create(&file_path)?;
+			use std::os::unix::fs::OpenOptionsExt;
+			opts.mode(0o600);
+		}
+		let mut file = opts.open(&file_path)?;
+
+		scopeguard::defer! {
+			let _ = std::fs::remove_file(&file_path);
+		}
+
+		{
 			file.write_fmt(format_args!(
 				"{}\n",
 				self.input.get_text()
@@ -206,18 +234,35 @@ impl CommitPopup {
 					format!("\n#\t{status_char}: {}", change.path);
 				file.write_all(message.as_bytes())?;
 			}
+			drop(file);
 		}
 
 		open_editor(&self.repo.borrow(), &file_path)?;
 
-		let mut message = String::new();
+		let meta = std::fs::symlink_metadata(&file_path)?;
+		if meta.file_type().is_symlink() || !meta.is_file() {
+			bail!(
+				"refusing to read non-regular or symlink COMMIT_EDITMSG: {}",
+				file_path.display()
+			);
+		}
 
-		let mut file = File::open(&file_path)?;
-		file.read_to_string(&mut message)?;
-		drop(file);
-		std::fs::remove_file(&file_path)?;
+		let mut buf = Vec::new();
+		{
+			let file = File::open(&file_path)?;
+			file.take(MAX_COMMIT_MSG_BYTES + 1)
+				.read_to_end(&mut buf)?;
+		}
+		if u64::try_from(buf.len()).unwrap_or(u64::MAX)
+			> MAX_COMMIT_MSG_BYTES
+		{
+			bail!(
+				"COMMIT_EDITMSG exceeds maximum allowed size of {MAX_COMMIT_MSG_BYTES} bytes"
+			);
+		}
 
-		message =
+		let message = String::from_utf8(buf)?;
+		let message =
 			commit_message_prettify(&self.repo.borrow(), message)?;
 		self.input.set_text(message);
 		self.input.show()?;
@@ -1217,5 +1262,79 @@ mod tests {
 			"my message\n\nSigned-off-by: testuser <testuser@example.com>"
 		);
 		assert_eq!(drain_errors(&env.queue), Vec::<String>::new());
+	}
+
+	#[test]
+	#[cfg(unix)]
+	fn t18b_commit_popup_editmsg_safe_lifecycle() {
+		use std::os::unix::fs::{symlink, PermissionsExt};
+
+		let (td, repo) = git2_testing::repo_init();
+		let root = repo.path().parent().unwrap();
+		let env = env_for_repo(root);
+		let mut popup = CommitPopup::new(&env);
+		let editmsg_path = repo.path().join("COMMIT_EDITMSG");
+
+		// (a) Pre-existing symlink is rejected, target and symlink untouched
+		let outside = td.path().join("outside-target.txt");
+		std::fs::write(&outside, "do not touch").unwrap();
+		symlink(&outside, &editmsg_path).unwrap();
+
+		let res =
+			popup.show_editor_with(Vec::new(), |_repo, _path| Ok(()));
+		assert!(res.is_err());
+		assert_eq!(
+			std::fs::read_to_string(&outside).unwrap(),
+			"do not touch"
+		);
+		assert!(std::fs::symlink_metadata(&editmsg_path)
+			.unwrap()
+			.file_type()
+			.is_symlink());
+		std::fs::remove_file(&editmsg_path).unwrap();
+
+		// (b) Observes 0o600 mode inside open_editor and cleans up on error
+		let mut observed_mode = None;
+		let res =
+			popup.show_editor_with(Vec::new(), |_repo, path| {
+				observed_mode = Some(
+					std::fs::symlink_metadata(path)?
+						.permissions()
+						.mode() & 0o777,
+				);
+				bail!("editor failed")
+			});
+		assert!(res.is_err());
+		assert_eq!(observed_mode, Some(0o600));
+		assert!(std::fs::symlink_metadata(&editmsg_path).is_err());
+
+		// (c) Rejects oversized (> 1 MiB) write and cleans up
+		let res =
+			popup.show_editor_with(Vec::new(), |_repo, path| {
+				let oversized =
+					vec![
+						b'x';
+						usize::try_from(MAX_COMMIT_MSG_BYTES + 1)
+							.unwrap()
+					];
+				std::fs::write(path, oversized)?;
+				Ok(())
+			});
+		assert!(res.is_err());
+		assert!(std::fs::symlink_metadata(&editmsg_path).is_err());
+
+		// (c) Rejects replacement with a symlink and cleans up
+		let res =
+			popup.show_editor_with(Vec::new(), |_repo, path| {
+				std::fs::remove_file(path)?;
+				symlink(&outside, path)?;
+				Ok(())
+			});
+		assert!(res.is_err());
+		assert!(std::fs::symlink_metadata(&editmsg_path).is_err());
+		assert_eq!(
+			std::fs::read_to_string(&outside).unwrap(),
+			"do not touch"
+		);
 	}
 }
