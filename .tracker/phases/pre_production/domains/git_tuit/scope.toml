@@ -664,23 +664,30 @@ created_at = "2026-11-24T20:07:14Z"
 [[items.bugs]]
 id = "BUG-0103"
 title = "Drop unconditional -- before canonical editor target path"
-status = "pending"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T12:12:36Z"
 
 [[items.bugs]]
 id = "BUG-0104"
 title = "Fix validate_editor_command rejecting ~/ and VAR=/path editor commands"
-status = "pending"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-02T12:12:39Z"
 
 [[items.bugs]]
 id = "BUG-0105"
 title = "Fall back to default system PATH when PATH is unset in external editor launch"
-status = "pending"
+status = "closed"
 severity = "low"
 created_at = "2026-12-02T12:12:41Z"
+
+[[items.bugs]]
+id = "BUG-0107"
+title = "Reject shell operators, command substitution, and PATH override in Unix editor tokenizer"
+status = "pending"
+severity = "medium"
+created_at = "2026-12-03T01:43:55Z"
 
 [[items.features]]
 id = "FEAT-0002"

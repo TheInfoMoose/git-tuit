@@ -2,11 +2,11 @@
 id = "BUG-0106"
 type = "bug"
 title = "Preserve global includeIf gitdir directives in get_global_config_string"
-status = "pending"
+status = "closed"
 severity = "low"
 scope_ref = "asyncgit"
 created_at = "2026-12-02T12:12:44Z"
-updated_at = "2026-12-02T12:12:54Z"
+updated_at = "2026-12-03T01:46:43Z"
 
 [effort]
 logged_time_minutes = 0
@@ -14,4 +14,8 @@ iteration_count = 1
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-03"
+commit = "7a5f3208"
+summary = "STEP 18D/18E: Add repo-aware get_trusted_config_string preserving global includeIf gitdir and wire into ExternalEditorPopup (Phase 18 review approved)"
