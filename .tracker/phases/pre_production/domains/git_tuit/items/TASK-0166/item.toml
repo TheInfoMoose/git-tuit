@@ -4,17 +4,22 @@ schema_version = 2
 id = "TASK-0166"
 type = "task"
 title = "Eliminate heapless 0.8 From the Dependency Graph (BUG-0060, RUSTSEC-2026-0574..0582)"
-status = "open"
+status = "closed"
 severity = "medium"
 scope_ref = "git_tuit"
 created_at = "2026-12-03T02:17:48Z"
-updated_at = "2026-12-03T02:17:48Z"
+updated_at = "2026-12-03T02:45:57Z"
 source_ref = "STEP 19B"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 13
 iteration_count = 1
+last_timer_session = "TASK-0166@2026-12-03T02:32:56Z"
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-03"
+commit = "8fc1ef28"
+summary = "STEP 19B: Eliminate `heapless 0.8` From the Dependency Graph (phased check PASS)"

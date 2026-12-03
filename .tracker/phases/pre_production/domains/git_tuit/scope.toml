@@ -1560,7 +1560,7 @@ created_at = "2026-12-03T02:17:48Z"
 [[items.tasks]]
 id = "TASK-0166"
 title = "Eliminate heapless 0.8 From the Dependency Graph (BUG-0060, RUSTSEC-2026-0574..0582)"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-03T02:17:48Z"
 
