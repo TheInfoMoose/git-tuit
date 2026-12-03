@@ -10,7 +10,7 @@ use crate::{
 };
 use anyhow::{anyhow, bail, Result};
 use asyncgit::sync::{
-	get_global_config_string,
+	get_trusted_config_string,
 	utils::{repo_dir, repo_work_dir},
 	RepoPath,
 };
@@ -66,7 +66,11 @@ impl ExternalEditorPopup {
 
 		let editor = select_editor_with(
 			|key| env::var(key).ok(),
-			|| get_global_config_string("core.editor").ok().flatten(),
+			|| {
+				get_trusted_config_string(repo, "core.editor")
+					.ok()
+					.flatten()
+			},
 		);
 		validate_editor_command(&editor)?;
 
@@ -111,7 +115,7 @@ impl ExternalEditorPopup {
 						.collect()
 				};
 
-			validate_editor_executable(&command)?;
+			validate_editor_executable(&command, false)?;
 
 			let resolved_command =
 				if Path::new(&command).is_absolute() {
@@ -128,11 +132,11 @@ impl ExternalEditorPopup {
 			let remainder_str = echars.collect::<String>();
 			let remainder = remainder_str.split_whitespace();
 
+			let target = normalize_editor_target(&canonical_target);
 			let mut args: Vec<&OsStr> =
 				remainder.map(OsStr::new).collect();
 
-			args.push(OsStr::new("--"));
-			args.push(canonical_target.as_os_str());
+			args.push(target.as_os_str());
 
 			let status = Command::new(&resolved_command)
 				.current_dir(&work_dir)
@@ -168,6 +172,7 @@ where
 		.unwrap_or_else(|| String::from("vi"))
 }
 
+#[cfg(not(unix))]
 fn extract_editor_executable(editor: &str) -> Result<&str> {
 	let trimmed = editor.trim();
 	if trimmed.is_empty() {
@@ -190,7 +195,146 @@ fn extract_editor_executable(editor: &str) -> Result<&str> {
 	}
 }
 
-fn validate_editor_executable(exe: &str) -> Result<()> {
+#[cfg(unix)]
+struct ShellWord {
+	value: String,
+	is_env_assignment: bool,
+	unquoted_tilde_prefix: bool,
+}
+
+#[cfg(unix)]
+fn is_valid_shell_var_name(name: &str) -> bool {
+	let mut chars = name.chars();
+	let Some(first) = chars.next() else {
+		return false;
+	};
+	(first.is_ascii_alphabetic() || first == '_')
+		&& chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+#[cfg(unix)]
+fn next_shell_word(input: &str) -> Result<Option<(ShellWord, &str)>> {
+	let rest = input.trim_start();
+	if rest.is_empty() {
+		return Ok(None);
+	}
+
+	let mut value = String::new();
+	let mut chars = rest.char_indices().peekable();
+	let mut saw_quote_or_escape = false;
+	let mut is_env_assignment = false;
+	let mut unquoted_tilde = false;
+	let mut unquoted_tilde_prefix = false;
+	let mut end_idx = rest.len();
+
+	while let Some((idx, ch)) = chars.next() {
+		match ch {
+			'\'' => {
+				saw_quote_or_escape = true;
+				let mut closed = false;
+				for (_, qch) in chars.by_ref() {
+					if qch == '\'' {
+						closed = true;
+						break;
+					}
+					value.push(qch);
+				}
+				if !closed {
+					bail!("editor command has unclosed quote");
+				}
+			}
+			'"' => {
+				saw_quote_or_escape = true;
+				let mut closed = false;
+				while let Some((_, qch)) = chars.next() {
+					if qch == '"' {
+						closed = true;
+						break;
+					}
+					if qch == '\\' {
+						if let Some(&(_, next_ch)) = chars.peek() {
+							if matches!(
+								next_ch,
+								'"' | '\\' | '$' | '`' | '\n'
+							) {
+								chars.next();
+								value.push(next_ch);
+								continue;
+							}
+						}
+					}
+					value.push(qch);
+				}
+				if !closed {
+					bail!("editor command has unclosed quote");
+				}
+			}
+			'\\' => {
+				saw_quote_or_escape = true;
+				if let Some((_, next_ch)) = chars.next() {
+					value.push(next_ch);
+				} else {
+					value.push('\\');
+				}
+			}
+			c if c.is_whitespace() => {
+				end_idx = idx;
+				break;
+			}
+			c => {
+				if value.is_empty()
+					&& !saw_quote_or_escape
+					&& c == '~'
+				{
+					unquoted_tilde = true;
+				} else if unquoted_tilde
+					&& value == "~" && !saw_quote_or_escape
+					&& c == '/'
+				{
+					unquoted_tilde_prefix = true;
+				}
+
+				if !is_env_assignment
+					&& !saw_quote_or_escape
+					&& c == '=' && is_valid_shell_var_name(&value)
+				{
+					is_env_assignment = true;
+				}
+
+				value.push(c);
+			}
+		}
+	}
+
+	Ok(Some((
+		ShellWord {
+			value,
+			is_env_assignment,
+			unquoted_tilde_prefix,
+		},
+		&rest[end_idx..],
+	)))
+}
+
+#[cfg(unix)]
+fn extract_unix_editor_executable(
+	editor: &str,
+) -> Result<(String, bool)> {
+	let mut rest = editor;
+	while let Some((word, next)) = next_shell_word(rest)? {
+		if word.is_env_assignment {
+			rest = next;
+			continue;
+		}
+		return Ok((word.value, word.unquoted_tilde_prefix));
+	}
+	bail!("editor command has no executable");
+}
+
+fn validate_editor_executable(
+	exe: &str,
+	allow_unix_tilde: bool,
+) -> Result<()> {
 	if exe.trim().is_empty() {
 		bail!("editor executable is empty");
 	}
@@ -203,6 +347,18 @@ fn validate_editor_executable(exe: &str) -> Result<()> {
 		|| exe.split(['/', '\\']).any(|seg| seg == "..")
 	{
 		bail!("editor executable must not contain '..': {exe}");
+	}
+	if allow_unix_tilde {
+		if let Some(rest) = exe.strip_prefix("~/") {
+			if rest.trim_matches('/').is_empty()
+				|| rest.contains('\\')
+			{
+				bail!(
+					"editor executable tilde path is invalid: {exe}"
+				);
+			}
+			return Ok(());
+		}
 	}
 	if !Path::new(exe).is_absolute()
 		&& (exe.contains('/') || exe.contains('\\'))
@@ -219,18 +375,44 @@ fn validate_editor_command(editor: &str) -> Result<()> {
 	if editor.contains('\0') {
 		bail!("editor command contains NUL byte");
 	}
-	let exe = extract_editor_executable(editor)?;
-	validate_editor_executable(exe)
+	#[cfg(unix)]
+	{
+		let (exe, unquoted_tilde) =
+			extract_unix_editor_executable(editor)?;
+		validate_editor_executable(&exe, unquoted_tilde)
+	}
+	#[cfg(not(unix))]
+	{
+		let exe = extract_editor_executable(editor)?;
+		validate_editor_executable(exe, false)
+	}
 }
 
 fn sanitize_path(raw_path: Option<&OsStr>) -> Result<OsString> {
 	let Some(raw) = raw_path else {
-		return Ok(OsString::new());
+		#[cfg(unix)]
+		{
+			return Ok(OsString::from("/usr/bin:/bin"));
+		}
+		#[cfg(not(unix))]
+		{
+			return Ok(OsString::new());
+		}
 	};
 	let dirs = env::split_paths(raw)
 		.filter(|p| !p.as_os_str().is_empty() && p.is_absolute());
 	env::join_paths(dirs)
 		.map_err(|e| anyhow!("failed to sanitize PATH: {e}"))
+}
+
+fn normalize_editor_target(path: &Path) -> PathBuf {
+	if path.is_relative()
+		&& path.as_os_str().as_encoded_bytes().starts_with(b"-")
+	{
+		Path::new(".").join(path)
+	} else {
+		path.to_path_buf()
+	}
 }
 
 fn resolve_contained_target(
@@ -282,14 +464,14 @@ fn run_editor_with_path(
 		anyhow!("failed to locate sh in sanitized PATH: {e}")
 	})?;
 
+	let target = normalize_editor_target(path);
 	let status = Command::new(sh)
 		.current_dir(work_dir)
 		.env("PATH", &sanitized_path)
 		.arg("-c")
 		.arg(format!("{editor} \"$@\""))
 		.arg(editor)
-		.arg("--")
-		.arg(path)
+		.arg(&target)
 		.status()
 		.map_err(|e| anyhow!("\"{editor}\": {e}"))?;
 	if !status.success() {
@@ -393,7 +575,7 @@ mod tests {
 	#[cfg(unix)]
 	use super::{run_editor, run_editor_with_path};
 	use asyncgit::sync::{
-		get_config_string, get_global_config_string, RepoPath,
+		get_config_string, get_trusted_config_string, RepoPath,
 	};
 	use std::path::Path;
 
@@ -404,7 +586,7 @@ mod tests {
 		let file = dir.path().join("msg.txt");
 		std::fs::write(&file, "").unwrap();
 		run_editor(
-			"sh -c 'printf edited > \"$2\"' sh",
+			"sh -c 'printf edited > \"$1\"' sh",
 			dir.path(),
 			&file,
 		)
@@ -439,7 +621,11 @@ mod tests {
 
 		let selected_from_global = select_editor_with(
 			|_| None,
-			|| get_global_config_string("core.editor").ok().flatten(),
+			|| {
+				get_trusted_config_string(&rpath, "core.editor")
+					.ok()
+					.flatten()
+			},
 		);
 		assert_ne!(selected_from_global, local_editor);
 
@@ -683,14 +869,14 @@ mod tests {
 
 	#[cfg(unix)]
 	#[test]
-	fn t17b_run_editor_passes_option_terminator() {
+	fn t18e_run_editor_passes_target_as_arg1_and_guards_dash_path() {
 		let dir = tempfile::tempdir().unwrap();
 		let file = dir.path().join("msg.txt");
 		let args_file = dir.path().join("args.txt");
 		std::fs::write(&file, "").unwrap();
 
 		run_editor(
-			"sh -c 'printf \"%s\\n%s\" \"$1\" \"$2\" > args.txt && printf edited > \"$2\"' sh",
+			"sh -c 'printf \"%s\\n%s\" \"$#\" \"$1\" > args.txt && printf edited > \"$1\"' sh",
 			dir.path(),
 			&file,
 		)
@@ -699,8 +885,131 @@ mod tests {
 		let captured = std::fs::read_to_string(&args_file).unwrap();
 		let lines: Vec<&str> = captured.lines().collect();
 		assert_eq!(lines.len(), 2);
-		assert_eq!(lines[0], "--");
+		assert_eq!(lines[0], "1");
 		assert_eq!(lines[1], file.to_string_lossy());
 		assert_eq!(std::fs::read_to_string(&file).unwrap(), "edited");
+
+		let dash_file = dir.path().join("-dash.txt");
+		std::fs::write(&dash_file, "").unwrap();
+		let dash_args_file = dir.path().join("dash_args.txt");
+
+		run_editor(
+			"sh -c 'printf \"%s\\n%s\" \"$#\" \"$1\" > dash_args.txt && printf edited > \"$1\"' sh",
+			dir.path(),
+			Path::new("-dash.txt"),
+		)
+		.unwrap();
+
+		let dash_captured =
+			std::fs::read_to_string(&dash_args_file).unwrap();
+		let dash_lines: Vec<&str> = dash_captured.lines().collect();
+		assert_eq!(dash_lines.len(), 2);
+		assert_eq!(dash_lines[0], "1");
+		assert!(
+			!dash_lines[1].starts_with('-'),
+			"expected guarded dash path, got {:?}",
+			dash_lines[1]
+		);
+		assert_eq!(
+			std::fs::read_to_string(&dash_file).unwrap(),
+			"edited"
+		);
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t18e_validate_editor_allows_tilde_and_env_prefix_rejects_env_relative(
+	) {
+		use std::os::unix::fs::PermissionsExt;
+
+		for good in [
+			"~/.local/bin/nvim",
+			"~/bin/editor --wait",
+			"XDG_CONFIG_HOME=/home/testuser/.config nvim",
+			"VIMRUNTIME=/opt/vim FOO=\"a b/c\" /usr/bin/vim -u NONE",
+			"FOO=1 ~/bin/ed",
+		] {
+			assert!(
+				validate_editor_command(good).is_ok(),
+				"expected acceptance for {good:?}"
+			);
+		}
+
+		for bad in [
+			"FOO=1 ./fake_editor",
+			"FOO=\"a b\" ./fake_editor",
+			"X=1 bin/ed",
+			"FOO=1",
+			"~/../evil",
+			"~/",
+			"'~/bin/nvim'",
+			"\"~/bin/nvim\"",
+		] {
+			assert!(
+				validate_editor_command(bad).is_err(),
+				"expected rejection for {bad:?}"
+			);
+		}
+
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("msg.txt");
+		let marker = dir.path().join("ran.marker");
+		std::fs::write(&file, "").unwrap();
+
+		let fake_editor = dir.path().join("fake_editor");
+		std::fs::write(
+			&fake_editor,
+			format!(
+				"#!/bin/sh\nprintf pwned > '{}'\n",
+				marker.display()
+			),
+		)
+		.unwrap();
+		let mut perms =
+			std::fs::metadata(&fake_editor).unwrap().permissions();
+		perms.set_mode(0o755);
+		std::fs::set_permissions(&fake_editor, perms).unwrap();
+
+		assert!(run_editor("FOO=1 ./fake_editor", dir.path(), &file)
+			.is_err());
+		assert!(!marker.exists());
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t18e_unset_path_falls_back_to_system_dirs() {
+		use std::ffi::OsStr;
+
+		let fallback = sanitize_path(None).unwrap();
+		assert!(!fallback.is_empty());
+		let entries: Vec<_> =
+			std::env::split_paths(&fallback).collect();
+		for p in &entries {
+			assert!(
+				p.is_absolute(),
+				"non-absolute fallback PATH entry: {p:?}"
+			);
+		}
+		assert!(
+			entries.contains(&Path::new("/usr/bin").to_path_buf())
+		);
+		assert!(entries.contains(&Path::new("/bin").to_path_buf()));
+
+		let empty =
+			sanitize_path(Some(OsStr::new(".:relative"))).unwrap();
+		assert!(empty.is_empty());
+
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("msg.txt");
+		std::fs::write(&file, "").unwrap();
+
+		run_editor_with_path(
+			"sh -c 'printf ok > \"$1\"' sh",
+			dir.path(),
+			&file,
+			None,
+		)
+		.unwrap();
+		assert_eq!(std::fs::read_to_string(&file).unwrap(), "ok");
 	}
 }
