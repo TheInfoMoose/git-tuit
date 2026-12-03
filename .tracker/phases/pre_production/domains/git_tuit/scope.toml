@@ -1574,7 +1574,7 @@ created_at = "2026-12-03T02:17:48Z"
 [[items.tasks]]
 id = "TASK-0168"
 title = "Empty deny.toml Advisory Ignores and Verify Linux/MSRV Supply-Chain Gates"
-status = "open"
+status = "pending"
 severity = "medium"
 created_at = "2026-12-03T02:17:48Z"
 
