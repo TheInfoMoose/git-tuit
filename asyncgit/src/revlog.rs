@@ -157,11 +157,10 @@ impl AsyncLog {
 			return Ok(FetchStatus::NoChange);
 		}
 
-		self.pending.store(true, Ordering::Relaxed);
-
 		self.clear()?;
 
 		let arc_current = Arc::clone(&self.current);
+		let arc_current_head = Arc::clone(&self.current_head);
 		let sender = self.sender.clone();
 		let arc_pending = Arc::clone(&self.pending);
 		let arc_background = Arc::clone(&self.background);
@@ -172,6 +171,8 @@ impl AsyncLog {
 			*self.current_head.lock()? =
 				head.target().map(CommitId::new);
 		}
+
+		self.pending.store(true, Ordering::Relaxed);
 
 		rayon_core::spawn(move || {
 			scope_time!("async::revlog");
@@ -184,6 +185,15 @@ impl AsyncLog {
 				filter,
 			) {
 				log::error!("fetch_helper: {e}");
+				match arc_current_head.lock() {
+					Ok(mut head) => *head = None,
+					Err(poisoned) => {
+						log::error!(
+							"current_head mutex poisoned: {poisoned}"
+						);
+						*poisoned.into_inner() = None;
+					}
+				}
 			}
 
 			arc_pending.store(false, Ordering::Relaxed);
@@ -325,17 +335,17 @@ impl AsyncLog {
 
 #[cfg(test)]
 mod tests {
-	use std::sync::atomic::AtomicBool;
+	use std::sync::atomic::{AtomicBool, Ordering};
 	use std::sync::{Arc, Mutex};
-	use std::time::Duration;
+	use std::time::{Duration, Instant};
 
 	use crossbeam_channel::unbounded;
 	use serial_test::serial;
 	use tempfile::TempDir;
 
 	use crate::sync::tests::{debug_cmd_print, repo_init};
-	use crate::sync::RepoPath;
-	use crate::AsyncLog;
+	use crate::sync::{RepoPath, SharedCommitFilterFn};
+	use crate::{AsyncGitNotification, AsyncLog, Error, FetchStatus};
 
 	use super::AsyncLogResult;
 
@@ -409,5 +419,78 @@ mod tests {
 		);
 
 		assert_eq!(result.unwrap(), ());
+	}
+
+	#[test]
+	fn t20d_fetch_error_resets_current_head_and_allows_retry() {
+		let (_td, repo) = repo_init().unwrap();
+		let root = repo.path().parent().unwrap();
+		let repo_path: RepoPath =
+			root.as_os_str().to_str().unwrap().into();
+
+		let (tx, rx) = unbounded();
+		let should_fail = Arc::new(AtomicBool::new(true));
+		let filter_fail = Arc::clone(&should_fail);
+		let filter: SharedCommitFilterFn =
+			Arc::new(Box::new(move |_repo, _commit_id| {
+				if filter_fail.load(Ordering::Relaxed) {
+					Err(Error::Generic("transient failure".into()))
+				} else {
+					Ok(true)
+				}
+			}));
+
+		let log = AsyncLog::new(repo_path, &tx, Some(filter));
+
+		assert_eq!(log.fetch().unwrap(), FetchStatus::Started);
+		let msg = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+		assert_eq!(msg, AsyncGitNotification::Log);
+		assert!(!log.is_pending());
+		assert!(log.current_head().unwrap().is_none());
+
+		should_fail.store(false, Ordering::Relaxed);
+		assert_eq!(log.fetch().unwrap(), FetchStatus::Started);
+
+		let mut received = false;
+		let deadline = Instant::now() + Duration::from_secs(5);
+		while !received || log.is_pending() {
+			let remaining = deadline
+				.checked_duration_since(Instant::now())
+				.expect(
+					"timed out waiting for AsyncLog notification",
+				);
+			let msg = rx.recv_timeout(remaining).unwrap();
+			assert_eq!(msg, AsyncGitNotification::Log);
+			received = true;
+		}
+
+		assert!(log.count().unwrap() >= 1);
+		assert!(log.current_head().unwrap().is_some());
+	}
+
+	#[test]
+	fn t20d_pre_spawn_error_does_not_stick_pending_and_notify_survives_closed_channel(
+	) {
+		let (_td, repo) = repo_init().unwrap();
+		let root = repo.path().parent().unwrap();
+		let repo_path: RepoPath =
+			root.as_os_str().to_str().unwrap().into();
+
+		let (tx, rx) = unbounded();
+		let log = AsyncLog::new(repo_path, &tx, None);
+
+		let poison_result = std::panic::catch_unwind(
+			std::panic::AssertUnwindSafe(|| {
+				let _guard = log.current.lock().unwrap();
+				panic!("poison current mutex");
+			}),
+		);
+		assert!(poison_result.is_err());
+
+		assert!(log.fetch().is_err());
+		assert!(!log.is_pending());
+
+		drop(rx);
+		AsyncLog::notify(&tx);
 	}
 }
