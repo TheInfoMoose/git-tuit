@@ -18,6 +18,9 @@ pub struct HookPaths {
 const CONFIG_HOOKS_PATH: &str = "core.hooksPath";
 const DEFAULT_HOOKS_PATH: &str = "hooks";
 const ENOEXEC: i32 = 8;
+const ETXTBSY_MAX_RETRIES: u32 = 10;
+const ETXTBSY_RETRY_DELAY: std::time::Duration =
+	std::time::Duration::from_millis(5);
 
 impl HookPaths {
 	/// `core.hooksPath` always takes precedence.
@@ -167,7 +170,7 @@ impl HookPaths {
 		);
 
 		let run_command = |command: &mut Command| {
-			let mut child = command
+			command
 				.args(args)
 				.current_dir(&self.pwd)
 				.with_no_window()
@@ -177,8 +180,10 @@ impl HookPaths {
 					std::process::Stdio::null()
 				})
 				.stdout(std::process::Stdio::piped())
-				.stderr(std::process::Stdio::piped())
-				.spawn()?;
+				.stderr(std::process::Stdio::piped());
+
+			let mut child =
+				spawn_with_etxtbsy_retry(|| command.spawn())?;
 
 			if let (Some(mut stdin_handle), Some(input)) =
 				(child.stdin.take(), stdin)
@@ -270,6 +275,26 @@ impl HookPaths {
 			stderr,
 			code,
 		}))
+	}
+}
+
+fn spawn_with_etxtbsy_retry<T, F>(mut spawn: F) -> std::io::Result<T>
+where
+	F: FnMut() -> std::io::Result<T>,
+{
+	let mut attempts = 0;
+	loop {
+		match spawn() {
+			Err(err)
+				if err.kind()
+					== std::io::ErrorKind::ExecutableFileBusy
+					&& attempts < ETXTBSY_MAX_RETRIES =>
+			{
+				attempts += 1;
+				std::thread::sleep(ETXTBSY_RETRY_DELAY);
+			}
+			result => return result,
+		}
 	}
 }
 
@@ -397,5 +422,46 @@ mod test {
 	fn test_directory_is_not_executable() {
 		let dir = tempfile::tempdir().unwrap();
 		assert!(!super::is_executable(dir.path()));
+	}
+
+	#[test]
+	fn t18a_spawn_retries_on_executable_file_busy() {
+		use std::io::{Error, ErrorKind};
+
+		let mut calls = 0u32;
+		let res = super::spawn_with_etxtbsy_retry(|| {
+			calls += 1;
+			if calls <= 2 {
+				Err(Error::from(ErrorKind::ExecutableFileBusy))
+			} else {
+				Ok(42)
+			}
+		});
+		assert_eq!(res.ok(), Some(42));
+		assert_eq!(calls, 3);
+
+		let mut calls = 0u32;
+		let res: std::io::Result<i32> =
+			super::spawn_with_etxtbsy_retry(|| {
+				calls += 1;
+				Err(Error::from(ErrorKind::NotFound))
+			});
+		assert_eq!(
+			res.as_ref().err().map(Error::kind),
+			Some(ErrorKind::NotFound)
+		);
+		assert_eq!(calls, 1);
+
+		let mut calls = 0u32;
+		let res: std::io::Result<i32> =
+			super::spawn_with_etxtbsy_retry(|| {
+				calls += 1;
+				Err(Error::from(ErrorKind::ExecutableFileBusy))
+			});
+		assert_eq!(
+			res.as_ref().err().map(Error::kind),
+			Some(ErrorKind::ExecutableFileBusy)
+		);
+		assert_eq!(calls, super::ETXTBSY_MAX_RETRIES + 1);
 	}
 }
