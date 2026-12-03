@@ -1,0 +1,32 @@
+id = "invalidstring"
+name = "invalidstring"
+kind = "data"
+parent_id = "git_tuit"
+description = "Test-only utility producing invalid UTF-8 strings for non-UTF-8 git path and commit message boundary testing."
+relative_path = "invalidstring"
+tags = [
+    "testing",
+    "utf8",
+    "dev-dependency",
+]
+tech_stack = ["rust"]
+files = [
+    "invalidstring/Cargo.toml",
+    "invalidstring/src/lib.rs",
+]
+flags = ["dev-only"]
+
+[position]
+col = 4
+row = 2
+
+[[features]]
+id = "invalid_utf8_test_strings"
+title = "Invalid UTF-8 string generator for non-UTF-8 git boundary tests"
+pushed = true
+external_id = "FEAT-0009"
+
+[[external_tasks]]
+external_id = "FEAT-0009"
+title = "Invalid UTF-8 string generator for non-UTF-8 git boundary tests"
+status = "pending"

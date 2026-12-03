@@ -13,4 +13,10 @@ tracked_files = [
 
 [items]
 bugs = []
-features = []
+
+[[items.features]]
+id = "FEAT-0009"
+title = "Invalid UTF-8 string generator for non-UTF-8 git boundary tests"
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T03:11:44Z"

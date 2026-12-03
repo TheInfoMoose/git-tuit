@@ -1,0 +1,90 @@
+id = "git2_hooks"
+name = "git2-hooks"
+kind = "integration"
+parent_id = "git_tuit"
+description = "Git hook discovery and execution addon on top of `git2` supporting `core.hooksPath`, `.git/hooks/`, and fallback hook paths."
+relative_path = "git2-hooks"
+tags = [
+    "git-hooks",
+    "git2",
+    "crate",
+]
+tech_stack = [
+    "rust",
+    "git2",
+    "gix-path",
+    "shellexpand",
+    "thiserror",
+]
+files = [
+    "git2-hooks/Cargo.toml",
+    "git2-hooks/src/lib.rs",
+    "git2-hooks/src/hookspath.rs",
+    "git2-hooks/src/error.rs",
+]
+flags = []
+
+[position]
+col = 4
+row = 0
+
+[[features]]
+id = "git_hooks_execution"
+title = "Git2-based hook discovery and pre-commit/commit-msg/post-commit execution"
+pushed = true
+external_id = "FEAT-0007"
+
+[[external_tasks]]
+external_id = "STEPS-git2_hooks"
+title = "Completed 7 implementation steps"
+status = "complete"
+
+[[external_tasks]]
+external_id = "FEAT-0007"
+title = "Git2-based hook discovery and pre-commit/commit-msg/post-commit execution"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0018"
+title = "Harden hook path expansion, name traversal and exec checks"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0019"
+title = "Add option terminator to sh hook fallback"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0020"
+title = "Create COMMIT_EDITMSG safely in git2-hooks"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0021"
+title = "Replace chmod subprocess and unwraps in create_hook"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0059"
+title = "Make python pre-commit hook test work without a python binary"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0102"
+title = "Fix intermittent ETXTBSY when spawning newly created hooks in parallel tests"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0108"
+title = "Close COMMIT_EDITMSG read-back symlink/FIFO TOCTOU window"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0109"
+title = "Restore cargo deny check bans after gix 0.91 upgrade (bump git2-hooks gix-path and reconcile deny.toml)"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0164"
+title = "Test ETXTBSY retry wiring through HookPaths::run_hook"
+status = "pending"

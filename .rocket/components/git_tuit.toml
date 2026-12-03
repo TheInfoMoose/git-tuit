@@ -1,0 +1,551 @@
+id = "git_tuit"
+name = "gitui"
+kind = "cli_tool"
+description = "Root `gitui` binary and TUI application (`ratatui` + `crossterm`) providing status, revlog, files, stashing, popups, keybindings, and CRT theming."
+relative_path = "."
+tags = [
+    "tui",
+    "git",
+    "ratatui",
+    "crossterm",
+    "binary",
+]
+tech_stack = [
+    "rust",
+    "ratatui",
+    "crossterm",
+    "clap",
+    "ron",
+]
+files = [
+    "Cargo.toml",
+    "build.rs",
+    "src/main.rs",
+    "src/app.rs",
+    "src/gitui.rs",
+    "src/args.rs",
+    "src/options.rs",
+    "src/tabs/mod.rs",
+    "src/components/mod.rs",
+    "src/popups/mod.rs",
+    "src/ui/mod.rs",
+]
+flags = ["binary"]
+
+[position]
+col = 0
+row = 0
+
+[[features]]
+id = "amber_crt_default_theme"
+title = "Ship amber-on-black CRT default theme"
+pushed = true
+external_id = "FEAT-0002"
+
+[[features]]
+id = "semantic_theme_helpers"
+title = "Add semantic theme style helpers"
+pushed = true
+external_id = "FEAT-0003"
+
+[[features]]
+id = "restyle_tab_bar_and_spinner"
+title = "Restyle tab bar and spinner chrome"
+pushed = true
+external_id = "FEAT-0004"
+
+[[features]]
+id = "restyle_command_bar_splitters"
+title = "Restyle command bar keys and splitters"
+pushed = true
+external_id = "FEAT-0005"
+
+[[external_tasks]]
+external_id = "FEAT-0002"
+title = "Ship amber-on-black CRT default theme"
+status = "pending"
+
+[[external_tasks]]
+external_id = "FEAT-0003"
+title = "Add semantic theme style helpers"
+status = "pending"
+
+[[external_tasks]]
+external_id = "FEAT-0004"
+title = "Restyle tab bar and spinner chrome"
+status = "complete"
+
+[[external_tasks]]
+external_id = "FEAT-0005"
+title = "Restyle command bar keys and splitters"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0001"
+title = "Remove upstream daily cron trigger from CI workflow"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0002"
+title = "Restrict CI build matrix to ubuntu-latest stable and MSRV 1.88"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0003"
+title = "Run clippy on all targets with -D warnings in CI"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0004"
+title = "Fix broken build-linux-musl CI job"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0005"
+title = "Delete upstream-only arm, apple, udeps, log-test and homebrew CI jobs"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0006"
+title = "Check formatting of all workspace crates in CI lint job"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0007"
+title = "Delete upstream nightly release workflow"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0008"
+title = "Delete upstream Homebrew bump workflow"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0009"
+title = "Trim tag release workflow to Linux-only"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0010"
+title = "Update libz-sys past RUSTSEC-2026-0418 and RUSTSEC-2026-0544"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0011"
+title = "Migrate deny.toml to cargo-deny 0.20 syntax"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0012"
+title = "Unblock clippy --all-targets for test modules"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0013"
+title = "Align Makefile fmt, clippy and test targets with CI"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0025"
+title = "Stop executing repo-local core.editor"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0026"
+title = "Contain external editor target path and add option terminator"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0027"
+title = "Parse editor commands with quotes and escapes correctly"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0028"
+title = "Remove expect panic from external editor drop guard"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0029"
+title = "Resolve clipboard tools from absolute PATH only"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0030"
+title = "Reject path traversal in --theme argument"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0031"
+title = "Create log file 0600 and refuse symlinks"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0032"
+title = "Clear and hide credential inputs on cancel and submit"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0033"
+title = "Harden commit popup COMMIT_EDITMSG and commit.template reads"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0034"
+title = "Cap and flush OSC 52 clipboard payload"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0035"
+title = "Validate -d and -w directory arguments"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0036"
+title = "Abort on failed editor exit and ignore empty GIT_EDITOR"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0037"
+title = "Delete the right remote branch when the name contains a slash"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0038"
+title = "Show error popups instead of exiting on handler errors"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0039"
+title = "Fix underflow, out-of-bounds and expect panics in lists and popups"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0040"
+title = "Reset sticky hard-reset and discard defaults in popups"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0041"
+title = "Name targets and warn on untracked deletes in confirm prompts"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0042"
+title = "Confirm revert, merge, rebase, detached checkout and submodule update"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0043"
+title = "Match popup event order to draw order"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0044"
+title = "Abort push, pull and fetch when credential prompt is cancelled"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0045"
+title = "Stop modal popups leaking key events"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0046"
+title = "Fix popup key-hint mismatches"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0047"
+title = "Restore pane visibility after closing blame or file revlog"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0048"
+title = "Process search and highlight updates while tab is hidden"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0050"
+title = "Fix details layout and scroll clamping on small terminals"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0051"
+title = "Apply stash untracked and keep-index toggles to stashing list"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0052"
+title = "Fix NeedsUpdate REMOTES bit collision and remote status handling"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0053"
+title = "Fix vim keymap collision and singleline Ctrl+n/p capture"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0054"
+title = "Fix status tree lookup and commit list selection bugs"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0055"
+title = "Surface fetch, blame, remote-tag and remote-URL errors"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0056"
+title = "Fix stuck loading states, stale tab index and focus bugs"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0057"
+title = "Validate popup text input before submit"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0058"
+title = "Fix command bar layout on narrow terminals"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0060"
+title = "Close transitive unsound advisories that cargo-deny lets through"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0061"
+title = "Tighten an existing trace log file to 0600"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0062"
+title = "Guard the 0-line discard prompt and show the full branch in force-push confirm"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0063"
+title = "Restore the previous selection when the fuzzy finder is cancelled"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0064"
+title = "Keep log selection across a history reload"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0065"
+title = "Return focus from a loaded zero-line diff"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0066"
+title = "Stop error popup on every tag list open"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0067"
+title = "Keep search and user selection ahead of a pending log restore"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0068"
+title = "Disable diff focus for a loaded zero-line diff"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0069"
+title = "Handle unloaded search match when moving the log selection"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0071"
+title = "Don't discard changes when the following checkout fails"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0072"
+title = "Reload file view when the revision changes under the same path"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0073"
+title = "Send the tag ref to pre-push when deleting a remote tag"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0074"
+title = "Finish dropped confirmation fixes from P2-06 and P2-07"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0076"
+title = "Flaky test t7j_focus_leaves_only_loaded_empty_diff due to async diff-loading race"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0079"
+title = "Take push credentials from the remote being pushed to"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0080"
+title = "Refuse force-push when the branch moved during confirmation"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0081"
+title = "Consume the commit key while commit is blocked"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0083"
+title = "Fix the hard-reset confirmation failure path and subject"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0084"
+title = "Reject tag names starting with a dash and HEAD inline"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0085"
+title = "Show Left as close only where it closes"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0092"
+title = "Keep existing theme.ron files rendering as they did before the amber default"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0093"
+title = "Make the default theme readable on light and non-truecolor terminals"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0094"
+title = "Make the scrollbar thumb visible against its track"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0095"
+title = "Do not rewrite theme.ron when base is written without Some"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0096"
+title = "Fix THEMES.md lead sentence about changing the default theme"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0097"
+title = "Match theme base names case-insensitively"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0098"
+title = "Keep a base theme files colors when it fails the patch parse"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0099"
+title = "Fix the CHANGELOG theme line to describe the released change"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0100"
+title = "Paint unselected tag labels on the canvas, not Reset"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0101"
+title = "Say a theme file must not mix Some and bare colors"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0103"
+title = "Drop unconditional -- before canonical editor target path"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0104"
+title = "Fix validate_editor_command rejecting ~/ and VAR=/path editor commands"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0105"
+title = "Fall back to default system PATH when PATH is unset in external editor launch"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0107"
+title = "Reject shell operators, command substitution, and PATH override in Unix editor tokenizer"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0110"
+title = "Reject POSIX backslash-newline line continuation bypasses in Unix external editor validator"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0008"
+title = "Migrate panes to shared block and theme helpers"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0009"
+title = "Migrate popups to shared popup chrome"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0010"
+title = "Update snapshots and document default theme"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0087"
+title = "Confirm before reverting a commit from the log"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0090"
+title = "Remove host paths before pushing the fork"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0091"
+title = "Require an edge case for every writer and state in outcome steps"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0117"
+title = "Test the discard warning through confirm_discard"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0140"
+title = "Make the base-less theme hint testable and visible"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0167"
+title = "Replace syntect and two-face With a bincode-Free Syntax Highlighter (RUSTSEC-2025-0141)"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0168"
+title = "Empty deny.toml Advisory Ignores and Verify Linux/MSRV Supply-Chain Gates"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0169"
+title = "Migrate src/components/utils/emoji.rs from once_cell::sync::Lazy to std::sync::LazyLock"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0170"
+title = "Update stale MSRV 1.88 references in README.md and tombi.toml to 1.95"
+status = "pending"

@@ -1,0 +1,39 @@
+id = "git2_testing"
+name = "git2-testing"
+kind = "custom"
+parent_id = "git_tuit"
+description = "Test-only temporary `git2::Repository` fixture helpers with sandboxed git config and test logger setup."
+relative_path = "git2-testing"
+tags = [
+    "testing",
+    "fixtures",
+    "git2",
+    "dev-dependency",
+]
+tech_stack = [
+    "rust",
+    "git2",
+    "tempfile",
+    "env_logger",
+    "log",
+]
+files = [
+    "git2-testing/Cargo.toml",
+    "git2-testing/src/lib.rs",
+]
+flags = ["dev-only"]
+
+[position]
+col = 4
+row = 1
+
+[[features]]
+id = "temp_git_repo_fixtures"
+title = "Sandboxed temporary git2 repository fixtures for integration tests"
+pushed = true
+external_id = "FEAT-0008"
+
+[[external_tasks]]
+external_id = "FEAT-0008"
+title = "Sandboxed temporary git2 repository fixtures for integration tests"
+status = "pending"

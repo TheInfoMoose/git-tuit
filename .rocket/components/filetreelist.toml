@@ -1,0 +1,50 @@
+id = "filetreelist"
+name = "filetreelist"
+kind = "logic"
+parent_id = "git_tuit"
+description = "Sorted path-list file tree abstraction supporting key-based navigation events, directory folding, selection tracking, and scrolling."
+relative_path = "filetreelist"
+tags = [
+    "filetree",
+    "navigation",
+    "ui-state",
+    "crate",
+]
+tech_stack = [
+    "rust",
+    "thiserror",
+]
+files = [
+    "filetreelist/Cargo.toml",
+    "filetreelist/src/lib.rs",
+    "filetreelist/src/filetree.rs",
+    "filetreelist/src/filetreeitems.rs",
+    "filetreelist/src/item.rs",
+    "filetreelist/src/error.rs",
+]
+flags = []
+
+[position]
+col = 2
+row = 1
+
+[[features]]
+id = "sorted_file_tree_navigation"
+title = "Sorted path-list file tree navigation, folding, and selection state"
+pushed = true
+external_id = "FEAT-0006"
+
+[[external_tasks]]
+external_id = "STEPS-filetreelist"
+title = "Completed 1 implementation step"
+status = "complete"
+
+[[external_tasks]]
+external_id = "FEAT-0006"
+title = "Sorted path-list file tree navigation, folding, and selection state"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0049"
+title = "Keep file tree selection valid after select_file miss"
+status = "complete"

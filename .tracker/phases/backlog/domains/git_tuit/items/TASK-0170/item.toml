@@ -1,0 +1,19 @@
+schema_version = 2
+
+[item]
+id = "TASK-0170"
+type = "task"
+title = "Update stale MSRV 1.88 references in README.md and tombi.toml to 1.95"
+status = "pending"
+severity = "low"
+scope_ref = "git_tuit"
+created_at = "2026-12-03T13:27:50Z"
+updated_at = "2026-12-03T13:28:34Z"
+
+[effort]
+logged_time_minutes = 0
+iteration_count = 1
+
+[history]
+recurrence_count = 0
+previous_fixes = []

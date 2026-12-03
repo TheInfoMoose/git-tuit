@@ -1,0 +1,86 @@
+name = "git-tuit"
+description = "Terminal UI (`gitui` binary) for Git built on `ratatui`, `crossterm`, `asyncgit`, `filetreelist`, and `git2-hooks`, preserving `~/.config/gitui/` compatibility."
+theme = "crt_amber"
+active_adapters = ["nebulous"]
+
+[grid]
+cols = 8
+rows = 6
+
+[[connections]]
+from = "git_tuit"
+to = "asyncgit"
+kind = "contains"
+
+[[connections]]
+from = "git_tuit"
+to = "filetreelist"
+kind = "contains"
+
+[[connections]]
+from = "git_tuit"
+to = "git2_hooks"
+kind = "contains"
+
+[[connections]]
+from = "git_tuit"
+to = "git2_testing"
+kind = "contains"
+
+[[connections]]
+from = "git_tuit"
+to = "invalidstring"
+kind = "contains"
+
+[[connections]]
+from = "git_tuit"
+to = "scopetime"
+kind = "contains"
+
+[[connections]]
+from = "git_tuit"
+to = "asyncgit"
+kind = "depends_on"
+label = "async git jobs, status, diff & revlog"
+
+[[connections]]
+from = "git_tuit"
+to = "filetreelist"
+kind = "depends_on"
+label = "sorted file tree navigation & folding"
+
+[[connections]]
+from = "git_tuit"
+to = "scopetime"
+kind = "depends_on"
+label = "scope_time! profiling (timing feature)"
+
+[[connections]]
+from = "git_tuit"
+to = "git2_testing"
+kind = "depends_on"
+label = "dev-dependency temp git repo fixtures"
+
+[[connections]]
+from = "asyncgit"
+to = "git2_hooks"
+kind = "depends_on"
+label = "git hook discovery & execution"
+
+[[connections]]
+from = "asyncgit"
+to = "scopetime"
+kind = "depends_on"
+label = "scope runtime profiling"
+
+[[connections]]
+from = "asyncgit"
+to = "invalidstring"
+kind = "depends_on"
+label = "dev-dependency invalid UTF-8 strings"
+
+[[connections]]
+from = "git2_hooks"
+to = "git2_testing"
+kind = "depends_on"
+label = "dev-dependency git2 test fixtures"

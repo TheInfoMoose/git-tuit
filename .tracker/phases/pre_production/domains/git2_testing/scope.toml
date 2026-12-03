@@ -13,4 +13,10 @@ tracked_files = [
 
 [items]
 bugs = []
-features = []
+
+[[items.features]]
+id = "FEAT-0008"
+title = "Sandboxed temporary git2 repository fixtures for integration tests"
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T03:11:44Z"

@@ -1,0 +1,155 @@
+id = "asyncgit"
+name = "asyncgit"
+kind = "service_core"
+parent_id = "git_tuit"
+description = "Non-blocking and synchronous Git operations library wrapping `git2` and `gix` for background jobs, status, diff, revlog, branches, remotes, and sync."
+relative_path = "asyncgit"
+tags = [
+    "git",
+    "async",
+    "libgit2",
+    "gix",
+    "crate",
+]
+tech_stack = [
+    "rust",
+    "git2",
+    "gix",
+    "crossbeam-channel",
+    "rayon",
+]
+files = [
+    "asyncgit/Cargo.toml",
+    "asyncgit/src/lib.rs",
+    "asyncgit/src/asyncjob/mod.rs",
+    "asyncgit/src/sync/mod.rs",
+    "asyncgit/src/status.rs",
+    "asyncgit/src/diff.rs",
+    "asyncgit/src/revlog.rs",
+]
+flags = []
+
+[position]
+col = 2
+row = 0
+
+[[features]]
+id = "trusted_global_git_config"
+title = "Add trusted global-only git config reader"
+pushed = true
+external_id = "FEAT-0001"
+
+[[external_tasks]]
+external_id = "STEPS-asyncgit"
+title = "Completed 22 implementation steps"
+status = "complete"
+
+[[external_tasks]]
+external_id = "FEAT-0001"
+title = "Add trusted global-only git config reader"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0014"
+title = "Guard GIT_DIR and GNUPGHOME env mutation in tests"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0015"
+title = "Stop running repo-local credential.helper and reject newline injection"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0016"
+title = "Prevent credential leaks across hosts, remotes and redirects"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0017"
+title = "Redact passwords from Debug output and trace logs"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0022"
+title = "Validate signing program and key arguments"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0023"
+title = "Validate pre-push hook ref names"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0024"
+title = "Block path traversal and symlink overwrite in repo_write_file"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0070"
+title = "Keep untracked files when aborting a merge or revert"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0075"
+title = "Report a failed history load instead of panicking"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0077"
+title = "Keep untracked files with a staged deletion on discard-and-switch"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0078"
+title = "Clear staged changes and merge state on discard-and-switch"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0082"
+title = "Read core.commentChar=auto as git does"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0086"
+title = "Clear the log and its marks when HEAD becomes unborn"
+status = "pending"
+
+[[external_tasks]]
+external_id = "BUG-0087"
+title = "Allow discard-and-switch from a linked worktree of a bare repo"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0088"
+title = "Report discard-and-switch as done when only merge-state cleanup fails"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0089"
+title = "Let discard-and-switch proceed when a staged-deleted file still matches HEAD"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0090"
+title = "Keep a populated submodule directory when aborting a merge"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0091"
+title = "Hash untracked-in-HEAD files without loading them whole"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0106"
+title = "Preserve global includeIf gitdir directives in get_global_config_string"
+status = "complete"
+
+[[external_tasks]]
+external_id = "BUG-0111"
+title = "Reset AsyncLog current_head on fetch_helper error and add error-path tests"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0124"
+title = "Guard the streamed hash in discard-and-switch against a read-all revert"
+status = "pending"

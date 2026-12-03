@@ -13,4 +13,10 @@ tracked_files = [
 
 [items]
 bugs = []
-features = []
+
+[[items.features]]
+id = "FEAT-0010"
+title = "Feature-gated scope_time! runtime profiling trace macro"
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T03:11:44Z"
