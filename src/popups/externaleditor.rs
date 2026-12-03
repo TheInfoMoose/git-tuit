@@ -198,7 +198,7 @@ fn extract_editor_executable(editor: &str) -> Result<&str> {
 #[cfg(unix)]
 struct ShellWord {
 	value: String,
-	is_env_assignment: bool,
+	env_var_name: Option<String>,
 	unquoted_tilde_prefix: bool,
 }
 
@@ -213,8 +213,54 @@ fn is_valid_shell_var_name(name: &str) -> bool {
 }
 
 #[cfg(unix)]
+fn consume_single_quoted(
+	chars: &mut std::iter::Peekable<std::str::CharIndices<'_>>,
+	value: &mut String,
+) -> Result<()> {
+	for (_, qch) in chars.by_ref() {
+		if qch == '\'' {
+			return Ok(());
+		}
+		value.push(qch);
+	}
+	bail!("editor command has unclosed quote");
+}
+
+#[cfg(unix)]
+fn consume_double_quoted(
+	chars: &mut std::iter::Peekable<std::str::CharIndices<'_>>,
+	value: &mut String,
+) -> Result<()> {
+	while let Some((_, qch)) = chars.next() {
+		if qch == '"' {
+			return Ok(());
+		}
+		if qch == '\\' {
+			if let Some(&(_, next_ch)) = chars.peek() {
+				if matches!(next_ch, '"' | '\\' | '$' | '`' | '\n') {
+					chars.next();
+					value.push(next_ch);
+					continue;
+				}
+			}
+		}
+		if qch == '`'
+			|| (qch == '$' && matches!(chars.peek(), Some(&(_, '('))))
+		{
+			bail!(
+				"editor command must not contain command substitution"
+			);
+		}
+		value.push(qch);
+	}
+	bail!("editor command has unclosed quote");
+}
+
+#[cfg(unix)]
 fn next_shell_word(input: &str) -> Result<Option<(ShellWord, &str)>> {
-	let rest = input.trim_start();
+	let rest = input.trim_start_matches(|c: char| {
+		c.is_whitespace() && !matches!(c, '\n' | '\r')
+	});
 	if rest.is_empty() {
 		return Ok(None);
 	}
@@ -222,7 +268,7 @@ fn next_shell_word(input: &str) -> Result<Option<(ShellWord, &str)>> {
 	let mut value = String::new();
 	let mut chars = rest.char_indices().peekable();
 	let mut saw_quote_or_escape = false;
-	let mut is_env_assignment = false;
+	let mut env_var_name: Option<String> = None;
 	let mut unquoted_tilde = false;
 	let mut unquoted_tilde_prefix = false;
 	let mut end_idx = rest.len();
@@ -231,43 +277,11 @@ fn next_shell_word(input: &str) -> Result<Option<(ShellWord, &str)>> {
 		match ch {
 			'\'' => {
 				saw_quote_or_escape = true;
-				let mut closed = false;
-				for (_, qch) in chars.by_ref() {
-					if qch == '\'' {
-						closed = true;
-						break;
-					}
-					value.push(qch);
-				}
-				if !closed {
-					bail!("editor command has unclosed quote");
-				}
+				consume_single_quoted(&mut chars, &mut value)?;
 			}
 			'"' => {
 				saw_quote_or_escape = true;
-				let mut closed = false;
-				while let Some((_, qch)) = chars.next() {
-					if qch == '"' {
-						closed = true;
-						break;
-					}
-					if qch == '\\' {
-						if let Some(&(_, next_ch)) = chars.peek() {
-							if matches!(
-								next_ch,
-								'"' | '\\' | '$' | '`' | '\n'
-							) {
-								chars.next();
-								value.push(next_ch);
-								continue;
-							}
-						}
-					}
-					value.push(qch);
-				}
-				if !closed {
-					bail!("editor command has unclosed quote");
-				}
+				consume_double_quoted(&mut chars, &mut value)?;
 			}
 			'\\' => {
 				saw_quote_or_escape = true;
@@ -276,6 +290,21 @@ fn next_shell_word(input: &str) -> Result<Option<(ShellWord, &str)>> {
 				} else {
 					value.push('\\');
 				}
+			}
+			';' | '&' | '|' | '<' | '>' | '(' | ')' | '\n' | '\r' => {
+				bail!(
+					"editor command must not contain unquoted shell operator: {ch:?}"
+				);
+			}
+			'`' => {
+				bail!(
+					"editor command must not contain command substitution"
+				);
+			}
+			'$' if matches!(chars.peek(), Some(&(_, '('))) => {
+				bail!(
+					"editor command must not contain command substitution"
+				);
 			}
 			c if c.is_whitespace() => {
 				end_idx = idx;
@@ -294,11 +323,11 @@ fn next_shell_word(input: &str) -> Result<Option<(ShellWord, &str)>> {
 					unquoted_tilde_prefix = true;
 				}
 
-				if !is_env_assignment
+				if env_var_name.is_none()
 					&& !saw_quote_or_escape
 					&& c == '=' && is_valid_shell_var_name(&value)
 				{
-					is_env_assignment = true;
+					env_var_name = Some(value.clone());
 				}
 
 				value.push(c);
@@ -309,7 +338,7 @@ fn next_shell_word(input: &str) -> Result<Option<(ShellWord, &str)>> {
 	Ok(Some((
 		ShellWord {
 			value,
-			is_env_assignment,
+			env_var_name,
 			unquoted_tilde_prefix,
 		},
 		&rest[end_idx..],
@@ -321,14 +350,23 @@ fn extract_unix_editor_executable(
 	editor: &str,
 ) -> Result<(String, bool)> {
 	let mut rest = editor;
+	let mut executable: Option<(String, bool)> = None;
 	while let Some((word, next)) = next_shell_word(rest)? {
-		if word.is_env_assignment {
-			rest = next;
-			continue;
+		if executable.is_none() {
+			if let Some(var_name) = word.env_var_name.as_deref() {
+				if var_name == "PATH" {
+					bail!("editor command must not override PATH");
+				}
+				rest = next;
+				continue;
+			}
+			executable =
+				Some((word.value, word.unquoted_tilde_prefix));
 		}
-		return Ok((word.value, word.unquoted_tilde_prefix));
+		rest = next;
 	}
-	bail!("editor command has no executable");
+	executable
+		.ok_or_else(|| anyhow!("editor command has no executable"))
 }
 
 fn validate_editor_executable(
@@ -1011,5 +1049,72 @@ mod tests {
 		)
 		.unwrap();
 		assert_eq!(std::fs::read_to_string(&file).unwrap(), "ok");
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t19a_rejects_shell_operators_command_subst_and_path_override()
+	{
+		use std::os::unix::fs::PermissionsExt;
+
+		for bad in [
+			"FOO=1;./fake_editor vi",
+			"FOO=$(./fake_editor) vi",
+			"FOO=\"$(./fake_editor)\" vi",
+			"FOO=`./fake_editor` vi",
+			"~/bin/nvim;./fake_editor",
+			"PATH=.:/usr/bin fake_editor",
+			"FOO=1;vi",
+			"vi && ./fake_editor",
+			"vi | ./fake_editor",
+		] {
+			assert!(
+				validate_editor_command(bad).is_err(),
+				"expected rejection for {bad:?}"
+			);
+		}
+
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("msg.txt");
+		let marker = dir.path().join("ran.marker");
+		std::fs::write(&file, "").unwrap();
+
+		let fake_editor = dir.path().join("fake_editor");
+		std::fs::write(
+			&fake_editor,
+			format!(
+				"#!/bin/sh\nprintf pwned > '{}'\n",
+				marker.display()
+			),
+		)
+		.unwrap();
+		let mut perms =
+			std::fs::metadata(&fake_editor).unwrap().permissions();
+		perms.set_mode(0o755);
+		std::fs::set_permissions(&fake_editor, perms).unwrap();
+
+		for cmd in
+			["FOO=1;./fake_editor vi", "PATH=.:/usr/bin fake_editor"]
+		{
+			assert!(
+				run_editor(cmd, dir.path(), &file).is_err(),
+				"expected run_editor rejection for {cmd:?}"
+			);
+		}
+		assert!(!marker.exists());
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t19a_allows_single_quoted_operators_and_non_path_env() {
+		for good in [
+			"sh -c 'printf ok > \"$1\" && true' sh",
+			"EDITOR_OPT=1 XDG_CONFIG_HOME=/home/testuser/.config nvim",
+		] {
+			assert!(
+				validate_editor_command(good).is_ok(),
+				"expected acceptance for {good:?}"
+			);
+		}
 	}
 }
