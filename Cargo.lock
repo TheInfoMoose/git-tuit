@@ -1402,7 +1402,7 @@ version = "0.7.0"
 dependencies = [
  "git2",
  "git2-testing",
- "gix-path 0.12.2",
+ "gix-path",
  "log",
  "pretty_assertions",
  "shellexpand",
@@ -1451,7 +1451,6 @@ dependencies = [
  "log",
  "notify",
  "notify-debouncer-mini",
- "parking_lot_core 0.9.12",
  "pretty_assertions",
  "ratatui",
  "ratatui-textarea",
@@ -1501,7 +1500,7 @@ dependencies = [
  "gix-odb",
  "gix-pack",
  "gix-parallel",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-pathspec",
  "gix-protocol",
  "gix-quote",
@@ -1514,11 +1513,11 @@ dependencies = [
  "gix-status",
  "gix-submodule",
  "gix-tempfile",
- "gix-trace 0.3.2",
+ "gix-trace",
  "gix-traverse",
  "gix-url",
  "gix-utils",
- "gix-validate 0.13.2",
+ "gix-validate",
  "gix-worktree",
  "gix-worktree-stream",
  "gix-zlib",
@@ -1548,9 +1547,9 @@ dependencies = [
  "gix-error",
  "gix-glob",
  "gix-parallel",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-quote",
- "gix-trace 0.3.2",
+ "gix-trace",
  "smallvec",
  "unicode-bom",
 ]
@@ -1581,9 +1580,9 @@ checksum = "2986e78ebad43510ccd7dd18bd9f22e9afd52f2de791e2979b9c715bacb6f0a8"
 dependencies = [
  "bstr",
  "gix-error",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-quote",
- "gix-trace 0.3.2",
+ "gix-trace",
 ]
 
 [[package]]
@@ -1611,10 +1610,10 @@ dependencies = [
  "gix-error",
  "gix-glob",
  "gix-parallel",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-ref",
  "gix-sec",
- "gix-trace 0.3.2",
+ "gix-trace",
  "gix-utils",
  "smallvec",
  "unicode-bom",
@@ -1629,7 +1628,7 @@ dependencies = [
  "bitflags 2.13.2",
  "bstr",
  "gix-error",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-utils",
  "libc",
 ]
@@ -1663,10 +1662,10 @@ dependencies = [
  "gix-imara-diff",
  "gix-index",
  "gix-object",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-pathspec",
  "gix-tempfile",
- "gix-trace 0.3.2",
+ "gix-trace",
  "gix-traverse",
  "gix-worktree",
 ]
@@ -1684,9 +1683,9 @@ dependencies = [
  "gix-ignore",
  "gix-index",
  "gix-object",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-pathspec",
- "gix-trace 0.3.2",
+ "gix-trace",
  "gix-utils",
  "gix-worktree",
 ]
@@ -1701,7 +1700,7 @@ dependencies = [
  "dunce",
  "gix-error",
  "gix-fs",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-ref",
  "gix-sec",
 ]
@@ -1739,9 +1738,9 @@ dependencies = [
  "gix-hash",
  "gix-object",
  "gix-packetline",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-quote",
- "gix-trace 0.3.2",
+ "gix-trace",
  "gix-utils",
  "smallvec",
 ]
@@ -1756,7 +1755,7 @@ dependencies = [
  "gix-error",
  "gix-macros",
  "gix-parallel",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-utils",
  "libc",
  "walkdir",
@@ -1771,8 +1770,8 @@ dependencies = [
  "bitflags 2.13.2",
  "bstr",
  "gix-fs",
- "gix-path 0.14.2",
- "gix-trace 0.3.2",
+ "gix-path",
+ "gix-trace",
  "gix-utils",
 ]
 
@@ -1809,8 +1808,8 @@ checksum = "b71efa44b3ec875f5180f44c1051f22816778f0889e43a2a68c0f016231cf7f2"
 dependencies = [
  "bstr",
  "gix-glob",
- "gix-path 0.14.2",
- "gix-trace 0.3.2",
+ "gix-path",
+ "gix-trace",
  "unicode-bom",
 ]
 
@@ -1841,10 +1840,10 @@ dependencies = [
  "gix-lock",
  "gix-object",
  "gix-parallel",
- "gix-trace 0.3.2",
+ "gix-trace",
  "gix-traverse",
  "gix-utils",
- "gix-validate 0.13.2",
+ "gix-validate",
  "hashbrown 0.17.1",
  "itoa",
  "libc",
@@ -1913,10 +1912,10 @@ dependencies = [
  "gix-error",
  "gix-hash",
  "gix-hashtable",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-tempfile",
  "gix-utils",
- "gix-validate 0.13.2",
+ "gix-validate",
  "itoa",
  "smallvec",
 ]
@@ -1936,9 +1935,9 @@ dependencies = [
  "gix-object",
  "gix-pack",
  "gix-parallel",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-quote",
- "gix-trace 0.3.2",
+ "gix-trace",
  "gix-utils",
  "gix-zlib",
  "memmap2",
@@ -1961,8 +1960,8 @@ dependencies = [
  "gix-hashtable",
  "gix-object",
  "gix-parallel",
- "gix-path 0.14.2",
- "gix-trace 0.3.2",
+ "gix-path",
+ "gix-trace",
  "gix-utils",
  "gix-zlib",
  "memmap2",
@@ -1979,7 +1978,7 @@ dependencies = [
  "bstr",
  "faster-hex",
  "gix-error",
- "gix-trace 0.3.2",
+ "gix-trace",
 ]
 
 [[package]]
@@ -1989,21 +1988,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3a5c86eeec0194a3444611b4762ba05cc5029408a617348b4f6a74a34c222cd"
 dependencies = [
  "crossbeam-channel",
- "gix-trace 0.3.2",
+ "gix-trace",
  "once_cell",
  "parking_lot 0.13.0",
-]
-
-[[package]]
-name = "gix-path"
-version = "0.12.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbbecb0f8dc5cdf6cbde69133f7072064dfc9da4cf0046913afb6857b07300fa"
-dependencies = [
- "bstr",
- "gix-trace 0.1.20",
- "gix-validate 0.11.2",
- "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -2014,8 +2001,8 @@ checksum = "615e3ff75800c67022ec8065b67e0846420a88c5f484e6c4fd81c78472e4c77a"
 dependencies = [
  "bstr",
  "gix-error",
- "gix-trace 0.3.2",
- "gix-validate 0.13.2",
+ "gix-trace",
+ "gix-validate",
  "winreg",
 ]
 
@@ -2031,7 +2018,7 @@ dependencies = [
  "gix-config-value",
  "gix-error",
  "gix-glob",
- "gix-path 0.14.2",
+ "gix-path",
 ]
 
 [[package]]
@@ -2077,9 +2064,9 @@ dependencies = [
  "gix-lock",
  "gix-object",
  "gix-parallel",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-utils",
- "gix-validate 0.13.2",
+ "gix-validate",
  "memmap2",
 ]
 
@@ -2092,7 +2079,7 @@ dependencies = [
  "bstr",
  "gix-error",
  "gix-hash",
- "gix-validate 0.13.2",
+ "gix-validate",
  "smallvec",
 ]
 
@@ -2111,7 +2098,7 @@ dependencies = [
  "gix-hashtable",
  "gix-object",
  "gix-revwalk",
- "gix-trace 0.3.2",
+ "gix-trace",
  "nonempty",
 ]
 
@@ -2137,7 +2124,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7a5b38f169ca1d20c255d7e25d2d043bcf68765f30ba5ff7f6672af98284f528"
 dependencies = [
  "bitflags 2.13.2",
- "gix-path 0.14.2",
+ "gix-path",
  "libc",
  "windows-sys 0.61.2",
 ]
@@ -2172,9 +2159,9 @@ dependencies = [
  "gix-index",
  "gix-object",
  "gix-parallel",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-pathspec",
- "gix-trace 0.3.2",
+ "gix-trace",
  "gix-utils",
  "gix-worktree",
  "hashbrown 0.17.1",
@@ -2190,7 +2177,7 @@ dependencies = [
  "bstr",
  "gix-config",
  "gix-error",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-pathspec",
  "gix-refspec",
  "gix-url",
@@ -2212,12 +2199,6 @@ dependencies = [
 
 [[package]]
 name = "gix-trace"
-version = "0.1.20"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44dc45eae785c0eb14173e0f152e6e224dcf4d45b6a6999a3aed22af541ad678"
-
-[[package]]
-name = "gix-trace"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c96f84d731a96780e6a7ad5ee70b4ecc398499946b62617945fbaeb6ab878f8"
@@ -2232,10 +2213,10 @@ dependencies = [
  "gix-command",
  "gix-error",
  "gix-packetline",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-quote",
  "gix-sec",
- "gix-trace 0.3.2",
+ "gix-trace",
  "gix-url",
  "gix-utils",
 ]
@@ -2265,7 +2246,7 @@ checksum = "6c70991bc97388e98cba88fe98adb270fbd9bd1724c68836e58556d593829197"
 dependencies = [
  "bstr",
  "gix-error",
- "gix-path 0.14.2",
+ "gix-path",
  "gix-utils",
  "percent-encoding",
 ]
@@ -2283,15 +2264,6 @@ dependencies = [
  "gix-error",
  "prodash",
  "unicode-normalization",
-]
-
-[[package]]
-name = "gix-validate"
-version = "0.11.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7bc6fc771c4063ba7cd2f47b91fb6076251c6a823b64b7fe7b8874b0fe4afae3"
-dependencies = [
- "bstr",
 ]
 
 [[package]]
@@ -2319,8 +2291,8 @@ dependencies = [
  "gix-ignore",
  "gix-index",
  "gix-object",
- "gix-path 0.14.2",
- "gix-validate 0.13.2",
+ "gix-path",
+ "gix-validate",
 ]
 
 [[package]]
@@ -2336,8 +2308,8 @@ dependencies = [
  "gix-hash",
  "gix-object",
  "gix-parallel",
- "gix-path 0.14.2",
- "gix-trace 0.3.2",
+ "gix-path",
+ "gix-trace",
  "gix-traverse",
  "gix-utils",
  "parking_lot 0.13.0",

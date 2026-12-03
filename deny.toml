@@ -16,55 +16,23 @@ allow = [
 
 [advisories]
 unsound = "all"
-ignore = [
-  # See https://github.com/trishume/syntect/issues/606
-  { id = "RUSTSEC-2025-0141", reason = "Only brought in via syntect" },
-  # heapless 0.8.0: compiled but unused, see BUG-0060
-  { id = "RUSTSEC-2026-0574", reason = "heapless 0.8 via faster-hex 0.10; unreachable because gix-hash enables faster-hex std/alloc (BUG-0060)" },
-  { id = "RUSTSEC-2026-0575", reason = "heapless 0.8 via faster-hex 0.10; unreachable because gix-hash enables faster-hex std/alloc (BUG-0060)" },
-  { id = "RUSTSEC-2026-0576", reason = "heapless 0.8 via faster-hex 0.10; unreachable because gix-hash enables faster-hex std/alloc (BUG-0060)" },
-  { id = "RUSTSEC-2026-0577", reason = "heapless 0.8 via faster-hex 0.10; unreachable because gix-hash enables faster-hex std/alloc (BUG-0060)" },
-  { id = "RUSTSEC-2026-0578", reason = "heapless 0.8 via faster-hex 0.10; unreachable because gix-hash enables faster-hex std/alloc (BUG-0060)" },
-  { id = "RUSTSEC-2026-0579", reason = "heapless 0.8 via faster-hex 0.10; unreachable because gix-hash enables faster-hex std/alloc (BUG-0060)" },
-  { id = "RUSTSEC-2026-0580", reason = "heapless 0.8 via faster-hex 0.10; unreachable because gix-hash enables faster-hex std/alloc (BUG-0060)" },
-  { id = "RUSTSEC-2026-0581", reason = "heapless 0.8 via faster-hex 0.10; unreachable because gix-hash enables faster-hex std/alloc (BUG-0060)" },
-  { id = "RUSTSEC-2026-0582", reason = "heapless 0.8 via faster-hex 0.10; unreachable because gix-hash enables faster-hex std/alloc (BUG-0060)" },
-]
+ignore = []
 
 [bans]
 multiple-versions = "deny"
 skip-tree = [
-  # this is needed for:
-  #  `bwrap v1.3.0` (https://github.com/micl2e2/bwrap/pull/4)
+  # `bwrap v1.3.0` pins `unicode-width 0.1.x` vs `0.2.x` in `gitui`/`ratatui`
+  # (https://github.com/micl2e2/bwrap/pull/4)
   { crate = "unicode-width" },
-  # currently needed due to:
-  # * `redox_users v0.4.6`
-  # * `syntect v5.2.0`
-  { crate = "thiserror" },
-  # currently needed due to:
-  # * `gix-hashtable v0.6.0`
+  # `dashmap v6.2.1` (`0.14.x`) vs `indexmap v2.13.0`/`kasuari v0.4.8` (`0.16.x`) vs `gix-*`/`ratatui-*` (`0.17.x`)
   { crate = "hashbrown" },
-  # 2022-10-26 `getrandom` and `rustix` were added when `gitoxide` was
-  # upgraded from 0.71.0 to 0.74.1.
-  # currently needed due to:
-  # * `tempfile v3.23.0`
-  # * `rand_core v0.6.4`
-  # * `redox_users v0.5.0`
-  { crate = "getrandom" },
-  # currently needed due to:
-  # * `crossterm v0.28.1`
-  # * `which v7.0.2`
-  # * `gix-index v0.42.1`
-  # * `tempfile v3.23.0`
-  { crate = "rustix" },
-  # currently needed due to:
-  # * `sha1 v0.10.6` / `sha1-checked v0.10.0`
-  # * `sha2 v0.11.0`
-  { crate = "digest" },
-  # currently needed due to:
-  # * `sha1 v0.10.6`
-  # * `sha2 v0.11.0`
-  { crate = "cpufeatures" },
+  # `env_logger v0.11.9` and `gitui` pin `jiff 0.2.x` vs `gix-date v0.19.0` (`1.1.x`)
+  { crate = "jiff" },
+  # `crossterm v0.29.0`/`prodash v31.0.1` (`0.12.x`) vs `gix-*` (`0.13.x`);
+  # also skips the transitive `lock_api` and `parking_lot_core` splits
+  { crate = "parking_lot" },
+  # `serde_derive`/`thiserror-impl`/etc. (`2.x`) vs `gix-macros v0.2.2` (`3.x`)
+  { crate = "syn" },
 ]
 
 [sources]
