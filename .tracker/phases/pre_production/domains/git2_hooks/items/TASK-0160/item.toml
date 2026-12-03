@@ -4,17 +4,22 @@ schema_version = 2
 id = "TASK-0160"
 type = "task"
 title = "Safe Atomic COMMIT_EDITMSG Handling (BUG-0020, re-queued 17D)"
-status = "open"
+status = "closed"
 severity = "medium"
 scope_ref = "git2_hooks"
 created_at = "2026-12-03T00:15:52Z"
-updated_at = "2026-12-03T00:15:52Z"
+updated_at = "2026-12-03T00:32:05Z"
 source_ref = "STEP 18B"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 4
 iteration_count = 1
+last_timer_session = "TASK-0160@2026-12-03T00:27:21Z"
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-03"
+commit = "93114b2c"
+summary = "STEP 18B: Safe Atomic `COMMIT_EDITMSG` Handling (phased check PASS)"
