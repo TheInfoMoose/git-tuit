@@ -1567,7 +1567,7 @@ created_at = "2026-12-03T02:17:48Z"
 [[items.tasks]]
 id = "TASK-0167"
 title = "Replace syntect and two-face With a bincode-Free Syntax Highlighter (RUSTSEC-2025-0141)"
-status = "open"
+status = "pending"
 severity = "medium"
 created_at = "2026-12-03T02:17:48Z"
 
@@ -1577,3 +1577,10 @@ title = "Empty deny.toml Advisory Ignores and Verify Linux/MSRV Supply-Chain Gat
 status = "open"
 severity = "medium"
 created_at = "2026-12-03T02:17:48Z"
+
+[[items.tasks]]
+id = "TASK-0169"
+title = "Migrate src/components/utils/emoji.rs from once_cell::sync::Lazy to std::sync::LazyLock"
+status = "pending"
+severity = "high"
+created_at = "2026-12-03T02:54:44Z"

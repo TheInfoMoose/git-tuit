@@ -4,11 +4,11 @@ schema_version = 2
 id = "TASK-0167"
 type = "task"
 title = "Replace syntect and two-face With a bincode-Free Syntax Highlighter (RUSTSEC-2025-0141)"
-status = "open"
+status = "pending"
 severity = "medium"
 scope_ref = "git_tuit"
 created_at = "2026-12-03T02:17:48Z"
-updated_at = "2026-12-03T02:17:48Z"
+updated_at = "2026-12-03T02:56:16Z"
 source_ref = "STEP 19C"
 
 [effort]
