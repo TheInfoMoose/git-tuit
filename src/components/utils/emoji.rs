@@ -1,8 +1,7 @@
-use once_cell::sync::Lazy;
-use std::borrow::Cow;
+use std::{borrow::Cow, sync::LazyLock};
 
-static EMOJI_REPLACER: Lazy<gh_emoji::Replacer> =
-	Lazy::new(gh_emoji::Replacer::new);
+static EMOJI_REPLACER: LazyLock<gh_emoji::Replacer> =
+	LazyLock::new(gh_emoji::Replacer::new);
 
 // Replace markdown emojis with Unicode equivalent
 // :hammer: --> 🔨
@@ -12,5 +11,16 @@ pub fn emojifi_string(s: String) -> String {
 		altered_s
 	} else {
 		s
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::emojifi_string;
+
+	#[test]
+	fn t20a_emoji_replaces_markdown_shortcodes() {
+		assert_eq!(emojifi_string(":hammer: fix".into()), "🔨 fix");
+		assert_eq!(emojifi_string("plain text".into()), "plain text");
 	}
 }

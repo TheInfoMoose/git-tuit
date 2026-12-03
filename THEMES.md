@@ -45,7 +45,7 @@ The default theme uses an amber-on-black RGB palette:
 | `attention_fg` | `#FF5500` |
 | `canvas_bg` | `#000000` |
 | `rule_fg` | `#5C3A00` |
-| `syntax` | `"base16-eighties.dark"` |
+| `syntax` | `"one-dark"` |
 
 With the classic base, an unset `rule_fg` follows `disabled_fg`.
 
@@ -93,23 +93,16 @@ You can find preset themes by Catppuccin [here](https://github.com/catppuccin/gi
 
 ## Syntax Highlighting
 
-The syntax highlighting theme can be defined using the element `syntax`. Both [default themes of the syntect library](https://github.com/trishume/syntect/blob/7fe13c0fd53cdfa0f9fea1aa14c5ba37f81d8b71/src/dumps.rs#L215) and custom themes are supported.
+The syntax highlighting theme can be defined using the element `syntax`. Built-in themes from [`arborium-theme`](https://docs.rs/arborium-theme) are supported (default: `"one-dark"`), including `"one-dark"`, `"ayu-dark"`, `"ayu-light"`, `"catppuccin-frappe"`, `"catppuccin-latte"`, `"catppuccin-macchiato"`, `"catppuccin-mocha"`, `"dracula"`, `"github-dark"`, `"github-light"`, `"gruvbox-dark"`, `"gruvbox-light"`, `"monokai"`, `"nord"`, `"solarized-dark"`, `"solarized-light"`, `"tokyo-night"`, and `"zenburn"`.
 
 Example syntax theme:
 ```ron
 (
-    syntax: Some("InspiredGitHub"),
+    syntax: Some("tokyo-night"),
 )
 ```
 
-Custom themes are located in the [configuration directory](#configuration), are using TextMate's theme format and must have a `.tmTheme` file extension. To load a custom theme, `syntax` must be set to the file name without the file extension. For example, to load [`Blackboard.tmTheme`](https://raw.githubusercontent.com/filmgirl/TextMate-Themes/refs/heads/master/Blackboard.tmTheme), place the file next to `theme.ron` and set:
-```ron
-(
-    syntax: Some("Blackboard"),
-)
-```
-
-[filmgirl/TextMate-Themes](https://github.com/filmgirl/TextMate-Themes) offers many [beautiful](https://inkdeep.github.io/TextMate-Themes) TextMate themes to choose from.
+Custom TextMate `.tmTheme` files are no longer loaded. If `syntax` is set to an unknown name (including legacy `syntect` theme names), gitui logs a warning and falls back to `"one-dark"`.
 
 ## Customizing line breaks
 

@@ -861,8 +861,8 @@ impl Default for Theme {
 			attention_fg: AMBER_ALERT,
 			canvas_bg: BG_BLACK,
 			rule_fg: AMBER_DARK,
-			// Available themes can be found in:
-			// [ThemeSet::load_defaults function](https://github.com/trishume/syntect/blob/7fe13c0fd53cdfa0f9fea1aa14c5ba37f81d8b71/src/dumps.rs#L215).
+			// Built-in syntax themes from `arborium-theme` (e.g., "one-dark",
+			// "gruvbox-dark", "tokyo-night", "catppuccin-mocha", "dracula").
 			syntax: DEFAULT_SYNTAX_THEME.to_string(),
 		}
 	}
