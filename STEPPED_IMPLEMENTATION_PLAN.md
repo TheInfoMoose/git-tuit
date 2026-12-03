@@ -38,12 +38,20 @@
 **How to read this:** work goes strictly top to bottom through **Up Next**, one step at a time. The **#** column is the only order. Step IDs are kept because commits and notes cite them. A step whose "Waits on" names an Open Question or a **[USER]** action doesn't start until that's resolved.
 
 **Who runs what (phased workflow, through Orrery `gemini-phased`):**
-- **Planning & review (fresh Hydrogen / Claude sessions):** `project-plan` maintains the roadmap; `phase-plan` writes one phase as contract steps (behavior, interfaces, invariants, and test outcomes — never pre-written function bodies); `phase-review` runs an independent code-first review in a fresh session after the phase finishes. Stopped or deferred steps are triaged in a fresh **Neon** `phase-issue` session.
-- **Execution (Orrery `gemini-phased`):** **Gemini Hydrogen** (`agy-hydrogen-orch`, stage 0) routes each step; **Gemini Neon** (`agy-neon-impl`, stage 1) executes it; **Hydrogen** (`agy-hydrogen-val`, stage 2) validates the diff. Orrery's `phased:step_start` hook runs `PRE_GATE`, `neb start`, and the snapshot; the `phased:step_check` gate runs `scripts/phased-step.sh check`; `phased:step_commit` commits on pass; `phased:step_defer` saves the attempt and restores the tree on deferral. Nothing failing is committed.
+- **Planning & review (fresh `Neon High` [`gemini-4-neon-high`] baseline sessions; `Carbon` flagged only for complex steps, architectural escalations, or `--profile high-assurance`):** `project-plan` maintains the roadmap; `phase-plan` writes one phase as contract steps (behavior, interfaces, invariants, and test outcomes — never pre-written function bodies); `phase-review` runs an independent blind code-first review in a fresh session after the phase finishes. Stopped or deferred steps are triaged in a fresh `Neon High` `phase-issue` session.
+- **Execution (Orrery `gemini-phased`):** **Gemini Hydrogen** (`agy-hydrogen-orch`, stage 0) performs mechanical intra-phase dispatch; **Gemini Neon** (`agy-neon-impl`, stage 1, `Neon Medium` for `/goal`, escalating via `--high` to `Neon High` on `/boost` or Strike-1 retry) executes each step; **Hydrogen** (`agy-hydrogen-val`, stage 2) performs mechanical checklist validation on the diff. Orrery's `phased:step_start` hook runs `PRE_GATE`, `neb start`, and the snapshot; the `phased:step_check` gate runs `scripts/phased-step.sh check`; `phased:step_commit` commits on pass; `phased:step_defer` saves the attempt and restores the tree on deferral. Nothing failing is committed.
 - **Neon** never commits, never edits this file, and never edits the forbidden paths. It files bugs and scope lapses as **pending** neb items.
 - **Two failures** on one step → the step is deferred. A step whose `PRE_GATE` then fails is deferred without running. Too many deferrals (`max(2, ⌈steps/3⌉)`) stop the phase early.
 
-**Phase goal (Phase 19):** harden the Unix external editor tokenizer against shell operators, command substitution, and `PATH=` overrides (`BUG-0107`) and eliminate all remaining RustSec advisory ignores (`RUSTSEC-2026-0574..0582` `heapless 0.8` and `RUSTSEC-2025-0141` `bincode 1.x`) from `Cargo.lock` and `deny.toml` so `cargo deny --offline check` passes with `ignore = []`.
+**Phase goal (Phase 20):** finish Phase 19's supply-chain remediation (`TASK-0167`, `TASK-0168`, `TASK-0169`, `BUG-0109`) so `bincode`, `syntect`, `two-face`, and direct `once_cell`/`parking_lot_core` are removed and `cargo deny --offline check` passes with `[advisories].ignore = []`, and close both Phase 19 review defects (`BUG-0110` POSIX `\\\n` editor bypass and `BUG-0111` `AsyncLog::current_head` error reset + tests).
+
+**Phase 20 format:** contract steps (outcome steps v2 with the TASK-0091 rule and a Tests list per step). Takes re-staged `19C` (`TASK-0167`) + `TASK-0169` (`emoji.rs` `std::sync::LazyLock` unblocker) first so workspace `clippy` is green, then `BUG-0109` + re-staged `19D` (`TASK-0168`) to align `git2-hooks` `gix-path` `"0.14"` and empty `deny.toml` advisory ignores, then `BUG-0110` (`externaleditor.rs` `\\\n` hardening) and `BUG-0111` (`asyncgit/src/revlog.rs` error-path state reset and tests). Low/pre-existing Phase 19 review items (`BUG-0112`, `BUG-0113`, `TASK-0170`) remain parked in `backlog`.
+
+**Phase 20 decisions (pending approval, 2026-12-03):**
+- **D45 Direct deps & `deny.toml` (`BUG-0109`, `TASK-0168`):** bump `git2-hooks/Cargo.toml` `gix-path` `"0.12"` → `"0.14"` (eliminates `gix-path`, `gix-trace`, `gix-validate` duplicates); remove unused `parking_lot_core = "0.9"` from root `Cargo.toml`; keep `jiff = "0.2"` in root `Cargo.toml` (dev-dep `env_logger 0.11.9` pins `jiff 0.2.32` regardless, and `jiff 1.1` renames `Zoned` → `ZonedDateTime` across 5 files) and skip upstream transitive duplicates (`jiff`, `parking_lot`, `parking_lot_core`, `lock_api`) in `deny.toml` `[bans].skip-tree`.
+- **D46 Phase 19 completion order (`TASK-0169` + `TASK-0167`):** combine `src/components/utils/emoji.rs` `std::sync::LazyLock` migration (`TASK-0169`) with the `bincode`-free syntax highlighter swap (`TASK-0167`) in `STEP 20A` (and drop direct `once_cell` from `Cargo.toml`) so `clippy::non_std_lazy_statics` under `msrv = "1.95.0"` is resolved before any subsequent step edits `gitui` or workspace crates.
+
+_Phase 19 goal (partial pass, reviewed 2026-12-03; 19A and 19B landed, 19C and 19D deferred and re-queued as 20A and 20B; review findings `BUG-0109`–`BUG-0111` in Phase 20, `BUG-0112`/`BUG-0113`/`TASK-0170` parked in `backlog`):_ harden the Unix external editor tokenizer against shell operators, command substitution, and `PATH=` overrides (`BUG-0107`) and eliminate all remaining RustSec advisory ignores (`RUSTSEC-2026-0574..0582` `heapless 0.8` and `RUSTSEC-2025-0141` `bincode 1.x`) from `Cargo.lock` and `deny.toml` so `cargo deny --offline check` passes with `ignore = []`.
 
 **Phase 19 format:** contract steps (outcome steps v2 with the TASK-0091 rule and a Tests list per step). Takes `BUG-0107` (Phase 18 review medium security regression in `src/popups/externaleditor.rs`), `BUG-0060` (`heapless 0.8` removal via `gix`/`faster-hex` upgrade, bumping workspace MSRV if required), `RUSTSEC-2025-0141` (replacing `syntect` and `two-face` with a `bincode`-free syntax highlighter), and emptying `deny.toml` `[advisories].ignore = []`. `TASK-0164` and `BUG-0108` stay parked.
 
@@ -168,10 +176,10 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 
 | # | Step | Command | Scope | Target Files | Waits on |
 | :---: | :--- | :---: | :--- | :--- | :--- |
-| 1 | **STEP 19A** | `/goal` | Harden Unix Editor Tokenizer Against Shell Operators, Command Substitution, and `PATH=` Overrides (`BUG-0107`) | `src/popups/externaleditor.rs` | — |
-| 2 | **STEP 19B** | `/boost` | Eliminate `heapless 0.8` From the Dependency Graph (`BUG-0060`, `RUSTSEC-2026-0574..0582`) | `asyncgit/Cargo.toml`, `Cargo.toml`, `Cargo.lock`, `asyncgit/src/*.rs`, `asyncgit/src/sync/*.rs`, `.clippy.toml`, `.github/workflows/ci.yml` | — |
-| 3 | **STEP 19C** | `/boost` | Replace `syntect` and `two-face` With a `bincode`-Free Syntax Highlighter (`RUSTSEC-2025-0141`) | `Cargo.toml`, `Cargo.lock`, `src/ui/syntax_text.rs`, `src/ui/style.rs`, `THEMES.md` | — |
-| 4 | **STEP 19D** | `/goal` | Empty `deny.toml` Advisory Ignores and Verify Linux/MSRV Supply-Chain Gates | `deny.toml` | `STEP 19B`, `STEP 19C` |
+| 1 | **STEP 20A** | `/boost` | Replace `syntect`/`two-face` With a `bincode`-Free Highlighter and Migrate `emoji.rs` to `std::sync::LazyLock` (`TASK-0167`, `TASK-0169`, `RUSTSEC-2025-0141`) | `Cargo.toml`, `Cargo.lock`, `src/components/utils/emoji.rs`, `src/ui/syntax_text.rs`, `src/ui/style.rs`, `THEMES.md` | — |
+| 2 | **STEP 20B** | `/goal` | Align `git2-hooks` `gix-path`, Drop Unused `parking_lot_core`, and Empty `deny.toml` Advisory Ignores (`BUG-0109`, `TASK-0168`) | `git2-hooks/Cargo.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml` | `STEP 20A` |
+| 3 | **STEP 20C** | `/goal` | Reject POSIX `\\\n` Line Continuation Bypasses in Unix External Editor Validator (`BUG-0110`) | `src/popups/externaleditor.rs` | `STEP 20A` |
+| 4 | **STEP 20D** | `/goal` | Reset `AsyncLog::current_head` on `fetch_helper` Failure, Guard Pre-Spawn `pending`, and Add Error-Path Tests (`BUG-0111`) | `asyncgit/src/revlog.rs` | `STEP 20A` |
 
 ### Completed
 
@@ -309,6 +317,10 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 | **STEP 18C** | ✅ 57b5dbab | `/goal` | Validate `pre-push` Hook Ref Names (`BUG-0023`, re-queued `17E`) | `git2-hooks/src/error.rs`, `git2-hooks/src/lib.rs`, `asyncgit/src/sync/hooks.rs` |
 | **STEP 18D** | ✅ b335fada | `/goal` | Trusted Repo-Aware Global Config With `includeIf` and Positive Test (`BUG-0106`, `TASK-0158`) | `asyncgit/src/sync/config.rs`, `asyncgit/src/sync/mod.rs` |
 | **STEP 18E** | ✅ 7a5f3208 | `/boost` | Fix External Editor `--`, `~/`/`VAR=val` Parsing, Unset `PATH`, and `includeIf` Wiring (`BUG-0103`–`BUG-0106`; follow-up `BUG-0107` in `19A`) | `src/popups/externaleditor.rs` |
+| **STEP 19A** | ✅ 737397ad | `/goal` | Harden Unix Editor Tokenizer Against Shell Operators, Command Substitution, and `PATH=` Overrides (`BUG-0107`; follow-up `BUG-0110` in `20C`) | `src/popups/externaleditor.rs` |
+| **STEP 19B** | ✅ 8fc1ef28 | `/boost` | Eliminate `heapless 0.8` From the Dependency Graph (`BUG-0060`, `RUSTSEC-2026-0574..0582`; follow-ups `BUG-0109` in `20B`, `BUG-0111` in `20D`) | `asyncgit/Cargo.toml`, `Cargo.toml`, `Cargo.lock`, `asyncgit/src/*.rs`, `.clippy.toml` +5 |
+| STEP 19C | ↪ withdrawn | `/boost` | Deferred (`TASK-0169` `emoji.rs` `clippy::non_std_lazy_statics`); re-queued as `STEP 20A` (`TASK-0167`, `TASK-0169`) | `Cargo.toml`, `Cargo.lock`, `src/ui/syntax_text.rs`, `src/ui/style.rs`, `THEMES.md` |
+| STEP 19D | ↪ withdrawn | `/goal` | Deferred (`PRE_GATE` waited on `19C`); re-queued as `STEP 20B` (`BUG-0109`, `TASK-0168`) | `deny.toml` |
 
 ### User Step: IMAGE
 
@@ -352,24 +364,24 @@ Outlines only (goal + step titles). Full step blocks are written in a fresh `pha
 - **D37 Styling & customizability:** finish full Amber CRT chrome across command bar, panes, tags, and popups alongside the unified role-based `theme.ron` loader (`D32`, `D33`); drop the base-less UI command-bar nag banner (`D34` dropped; `TASK-0140` closes without UI banner).
 - **D38 Multi-OS gate:** add macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) CI/CD and release builds strictly after Linux usability and full theming are signed off.
 
-- **Phase 20 — Theme customizability: unified parser & semantic role tokens (risky).** Goal: replace the split patch/legacy theme loader and file-rewriting code with a single lenient `theme.ron` parser supporting mixed `Some(x)`/bare values and concise semantic role keys while keeping per-field overrides and upstream `~/.config/gitui/` compatibility.
+- **Phase 21 — Theme customizability: unified parser & semantic role tokens (risky).** Goal: replace the split patch/legacy theme loader and file-rewriting code with a single lenient `theme.ron` parser supporting mixed `Some(x)`/bare values and concise semantic role keys while keeping per-field overrides and upstream `~/.config/gitui/` compatibility.
   - Done when: one parser loads patch, legacy full-format, and mixed `Some`/bare `theme.ron` files per field (`BUG-0101`); semantic role keys fill their mapped `Theme` fields while explicit per-field keys win (`D32`); `gitui` never rewrites `theme.ron` on disk (`save_patch` removed, `D33`); remaining semantic style helpers (`commandbar_key`, `commandbar_splitter`, `section_header`, `info_title`, `FEAT-0003`) are wired and tested; `THEMES.md` documents role tokens and precedence (`TASK-0140` closes without UI banner).
   - Steps: Single Lenient Per-Field `theme.ron` Loader (`BUG-0101`) · Drop `save_patch` In-Place Theme Rewriting · Add Semantic Role Keys and Override Precedence · Add Remaining Semantic Theme Style Helpers (`FEAT-0003`) · Document Role Customization in `THEMES.md`
   - Dropped behavior: automatic in-place conversion of legacy `theme.ron` files (`save_patch`), and the previously planned command-bar nag banner for base-less `theme.ron` files (`D34`).
-- **Phase 21 — Full Amber CRT UI chrome migration (routine).** Goal: complete porting the Nebulous/Orrery Amber CRT aesthetic across the command bar, all workspace panes, tag labels, and all modal popups with zero `Color::Reset` holes or mixed border styles.
+- **Phase 22 — Full Amber CRT UI chrome migration (routine).** Goal: complete porting the Nebulous/Orrery Amber CRT aesthetic across the command bar, all workspace panes, tag labels, and all modal popups with zero `Color::Reset` holes or mixed border styles.
   - Done when: the command bar renders themed key badges and splitters (`FEAT-0005`, `P3-05`); all primary panes (`Status`, `Revlog`, `Files`, `Stashing`, `StashList`, `Details`, `Diff`, `SyntaxText`, `TextInput`) use the shared plain-border blocks, padded titles, and `section_header`/`info_title` helpers (`TASK-0008`, `P3-06`); unselected tag labels paint on the canvas instead of `Color::Reset` (`BUG-0100`); every `Clear`-based popup repaints `panel_bg` and uses `ui::popup_block`, fixing `MsgPopup::show_info` and `ExternalEditorPopup` styles (`TASK-0009`, `P3-07`, `FEAT-0002`).
   - Steps: Command Bar Key Badges and Splitters (`FEAT-0005`) · Migrate Status, Stashing, and Diff Panes (`TASK-0008` part 1) · Migrate Log, Details, and Files Panes + Tag Canvas Paint (`TASK-0008` part 2, `BUG-0100`) · Migrate Core Dialog, Input, and Editor Popups (`TASK-0009` part 1) · Migrate List, Remote, and Inspection Popups (`TASK-0009` part 2)
-- **Phase 22 — Linux usability polish, snapshots & Linux sign-off (routine).** Goal: resolve the remaining high/medium Linux usability bugs, update `insta` snapshots and `README.md` to match the completed Amber CRT UI, and sign off on the Linux release build before starting additional OS targets.
+- **Phase 23 — Linux usability polish, snapshots & Linux sign-off (routine).** Goal: resolve the remaining high/medium Linux usability bugs, update `insta` snapshots and `README.md` to match the completed Amber CRT UI, and sign off on the Linux release build before starting additional OS targets.
   - Done when: failed history loads surface an error instead of panicking in the rayon worker (`BUG-0075`); the command bar lays out cleanly on narrow terminals without blank leading rows (`BUG-0058`, `P2-24`); medium usability bugs (`BUG-0067` log selection vs pending restore, `BUG-0073` remote tag delete `pre-push` ref, `BUG-0081` blocked commit key consumption, `BUG-0082` `core.commentChar=auto`) are fixed; all `insta` snapshots and `README.md` reflect the finished Amber CRT UI (`TASK-0010`); user confirms Linux sign-off.
   - Steps: Surface History Load Failures Without Panicking (`BUG-0075`) · Command Bar Layout on Narrow Terminals (`BUG-0058`) · Log Selection Restore and Blocked Commit Key Polish (`BUG-0067`, `BUG-0081`) · Remote Tag `pre-push` Ref and `core.commentChar=auto` (`BUG-0073`, `BUG-0082`) · Update `insta` Snapshots and `README.md` for Linux Sign-Off (`TASK-0010`)
-- **Phase 23 — Cross-platform expansion: macOS & Windows (risky, gated on Phase 22 sign-off).** Goal: bring the hardened, usable, Amber-themed app to macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) with full CI build/lint/test/advisory parity and release packaging.
+- **Phase 24 — Cross-platform expansion: macOS & Windows (risky, gated on Phase 23 sign-off).** Goal: bring the hardened, usable, Amber-themed app to macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) with full CI build/lint/test/advisory parity and release packaging.
   - Done when: platform-conditional paths in `git2-hooks`, `asyncgit` (signing, credentials, paths), `clipboard`, `externaleditor`, and `args` compile and pass tests cleanly on macOS and Windows; `deny.toml` `[graph].targets` covers Linux (`gnu` + `musl`), macOS (`aarch64` + `x86_64`), and Windows (`x86_64-pc-windows-msvc`) with zero advisory ignores; `.github/workflows/ci.yml` runs Linux, macOS, and Windows matrices; `.github/workflows/cd.yml` builds and publishes release artifacts for Linux (`musl`), macOS (`aarch64` + `x86_64`), and Windows (`x86_64`).
   - Steps: Audit and Fix macOS/Windows Conditional Compilation & Security Paths · Expand `deny.toml` Target Graph to macOS and Windows · Add macOS (`aarch64` + `x86_64`) and Windows (`x86_64` MSVC) Jobs to `ci.yml` · Add macOS and Windows Release Packaging to `cd.yml`
 
 ### Open Questions
 
-- **Q2 (Phase 20, D32/D37):** exact semantic role key list and which `Theme` fields each role drives (e.g., `canvas`, `panel`, `primary`, `bright`, `dim`, `rule`, `alert`, `add`, `delete`). Ask at `/phase-plan 20`.
-- **Q3 (Phase 23, D38):** should Windows releases in `cd.yml` ship `.zip`/`.tar.gz` archives only, or also build an `.msi` installer via `wix/` (currently in `**Forbidden paths:**`)? Ask at `/phase-plan 23` after Linux sign-off.
+- **Q2 (Phase 21, D32/D37):** exact semantic role key list and which `Theme` fields each role drives (e.g., `canvas`, `panel`, `primary`, `bright`, `dim`, `rule`, `alert`, `add`, `delete`). Ask at `/phase-plan 21`.
+- **Q3 (Phase 24, D38):** should Windows releases in `cd.yml` ship `.zip`/`.tar.gz` archives only, or also build an `.msi` installer via `wix/` (currently in `**Forbidden paths:**`)? Ask at `/phase-plan 24` after Linux sign-off.
 
 ### Parked
 
@@ -7961,6 +7973,237 @@ Tests:
 
 [POST_GATE]
 cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && cargo deny --offline check && ! cargo deny --offline check 2>&1 | grep -qF 'unmatched-skip-root' && grep -qE '^ignore = \[\]$' deny.toml && grep -qE '^unsound = "all"$' deny.toml
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+## Phase 20: Supply-Chain Completion & Phase 19 Review Fixes
+
+### STEP 20A: Replace `syntect`/`two-face` With a `bincode`-Free Highlighter and Migrate `emoji.rs` to `std::sync::LazyLock`
+
+* **Recommended Command:** `/boost`
+
+```text
+[STEP_ID]
+STEP 20A: Replace `syntect` and `two-face` with a `bincode`-free syntax highlighter (`TASK-0167`, `RUSTSEC-2025-0141`, D42) and migrate `src/components/utils/emoji.rs` to `std::sync::LazyLock` (`TASK-0169`, D46) while dropping direct `once_cell` and preserving `SyntaxText`, `AsyncSyntaxJob`, and `Theme.syntax` fallback behavior.
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - Cargo.toml
+  - Cargo.lock
+  - src/components/utils/emoji.rs
+  - src/ui/syntax_text.rs
+  - src/ui/style.rs
+  - THEMES.md
+READ_ONLY_REFS:
+  - src/ui/mod.rs (re-exports AsyncSyntaxJob, SyntaxText)
+  - src/components/syntax_text.rs (SyntaxTextComponent caller)
+  - src/popups/blame_file.rs (BlameFilePopup caller)
+  - deny.toml:4-16 (allowed permissive license list)
+  - tombi.toml:4-8 (no multi-line inline tables in Cargo.toml)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES (including `deny.toml`, which is updated in STEP 20B, and `src/components/syntax_text.rs` / `src/popups/blame_file.rs`, whose call sites must keep working unchanged). Do not write multi-line inline tables in `Cargo.toml`, and do not introduce any crate that depends on `bincode`, `heapless 0.8`, or non-permissive/copyleft licenses outside `deny.toml`'s allowlist.
+
+[PRE_GATE]
+true
+
+[MUTATION_SPEC]
+Goal: `syntect`, `two-face`, `bincode`, and direct `once_cell` are removed from `Cargo.toml` and `Cargo.lock`; `src/components/utils/emoji.rs` uses `std::sync::LazyLock` (clearing `clippy::non_std_lazy_statics` under MSRV `1.95`); and `SyntaxText`/`AsyncSyntaxJob` highlight common programming languages (including Rust, JSON, TOML, Markdown, shell/Bash, Python, JS/TS, C/C++, Go, YAML, HTML/CSS) with a `bincode`-free Rust highlighter (such as `arborium` + `arborium-theme`) rendering cleanly to `ratatui::text::Text`.
+
+Contract & Behavior:
+  1. `src/components/utils/emoji.rs` (`TASK-0169`):
+     - Replace `once_cell::sync::Lazy` on `EMOJI_REPLACER` with `std::sync::LazyLock` (`LazyLock::new(gh_emoji::Replacer::new)`), removing `use once_cell::sync::Lazy;`.
+     - Preserve `pub fn emojifi_string(s: String) -> String` behavior verbatim.
+  2. `Cargo.toml` and `Cargo.lock` (`TASK-0167`):
+     - Remove `syntect`, `two-face`, `once_cell`, and the `syntect`-specific Cargo features `regex-fancy` and `regex-onig` (removing `"regex-fancy"` from `default`).
+     - Add a `bincode`-free, permissively licensed (`MIT`/`Apache-2.0` per `deny.toml`) syntax highlighting crate (e.g., `arborium` 2.18 + `arborium-theme` with curated common language grammars) compatible with Linux `gnu`, Linux `musl`, and MSRV `1.95`, with zero RustSec advisories and zero duplicate crate versions.
+     - Format multi-feature dependencies with a standard TOML subtable (e.g., `[dependencies.arborium]`) or single-line inline table — never a multi-line inline table (`tombi.toml:4-8`).
+  3. `src/ui/syntax_text.rs` (`TASK-0167`):
+     - Preserve the exact public API used by `src/ui/mod.rs`, `src/ui/style.rs`, `src/components/syntax_text.rs`, and `src/popups/blame_file.rs`:
+       - `pub const DEFAULT_SYNTAX_THEME: &str` (valid built-in dark theme name for the new highlighter).
+       - `SyntaxText::new(text: String, file_path: &Path, params: &RunParams<AsyncAppNotification, ProgressPercent>, syntax: &str) -> asyncgit::Result<Self>`
+       - `SyntaxText::path(&self) -> &Path`, `SyntaxText::is_empty(&self) -> bool`, `SyntaxText::generation(&self) -> u64`
+       - `impl<'a> From<&'a SyntaxText> for ratatui::text::Text<'a>`
+       - `AsyncSyntaxJob` (`new`, `with_generation`, `result`, `impl AsyncJob`)
+     - Use `std::sync::LazyLock` (never `once_cell`) for any lazy global state.
+     - Detect language from `file_path` (extension/filename); unknown or plain-text files render cleanly as unstyled lines without error.
+     - Preserve exact line count and line text (including empty lines, trailing newlines, CRLF, and multi-byte UTF-8 characters — never slice mid-UTF-8 char boundary or panic on empty input).
+     - Resolve `syntax` against the new highlighter's built-in themes; if `syntax` is unknown (including legacy `syntect` names such as `"base16-eighties.dark"` or `"InspiredGitHub"`), log a warning/error and fall back cleanly to `DEFAULT_SYNTAX_THEME` without panicking or returning `Err`.
+     - Continue sending `AsyncAppNotification::SyntaxHighlighting(SyntaxHighlightProgress::Progress)` updates via `AsyncProgressBuffer` during highlighting.
+  4. `src/ui/style.rs` and `THEMES.md`:
+     - Update the `syntect` doc comment in `src/ui/style.rs` (keeping `Theme.syntax` defaulted to `DEFAULT_SYNTAX_THEME.to_string()`).
+     - Update `THEMES.md`'s `Syntax Highlighting` section and default-value table row to document the new default syntax theme name, built-in theme selection, and the removal of `.tmTheme` loading.
+
+Must still work:
+  - `SyntaxTextComponent` (`src/components/syntax_text.rs` tests) and `BlameFilePopup` (`src/popups/blame_file.rs`) without code changes in those files.
+  - Existing `theme.ron` files specifying `syntax: Some("base16-eighties.dark")` or another legacy `syntect` theme name load without error and highlight using `DEFAULT_SYNTAX_THEME`.
+  - `src/ui/style.rs` theme tests asserting `theme.syntax == DEFAULT_SYNTAX_THEME` and `emojifi_string` under the default `ghemoji` feature.
+
+Drops:
+  - Loading custom TextMate `.tmTheme` files from `~/.config/gitui/<name>.tmTheme` (replaced by built-in highlighter themes; unknown `syntax` names fall back cleanly to `DEFAULT_SYNTAX_THEME`, approved in D42).
+  - The `syntect`-specific Cargo feature flags `regex-fancy` and `regex-onig` (approved in D42).
+
+Tests:
+  - `t20a_emoji_replaces_markdown_shortcodes` (`src/components/utils/emoji.rs` `mod tests`): calls `emojifi_string(":hammer: fix".into())` -> returns `"🔨 fix"`, and `emojifi_string("plain text".into())` -> returns `"plain text"`.
+  - `t20a_syntax_text_highlights_known_language_and_falls_back_cleanly` (`src/ui/syntax_text.rs` `mod tests`): runs `SyntaxText::new` on (a) a multi-line Rust snippet (`"fn main() {\n    let x = \"héllo\";\n}\n"`) with `Path::new("main.rs")` and `DEFAULT_SYNTAX_THEME` -> converts to `ratatui::text::Text`, asserts line count is 3, concatenated span text per line matches the input lines verbatim, and at least one span carries a foreground color (`Style.fg.is_some()`); (b) an unknown extension `Path::new("notes.unknownext")` and empty input `""` -> succeeds without panic and preserves text.
+  - `t20a_unknown_syntax_theme_falls_back_to_default` (`src/ui/syntax_text.rs` `mod tests`): runs `SyntaxText::new` with `syntax = "nonexistent-legacy-theme.tmTheme"` on Rust code -> returns `Ok` and produces highlighted `ratatui::text::Text` matching the input text without panicking.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && ! cargo tree --locked -i bincode 2>/dev/null | grep -q '^bincode ' && ! grep -qE '^once_cell[[:space:]]*=' Cargo.toml && grep -q 'LazyLock' src/components/utils/emoji.rs && grep -q 'fn t20a_emoji_replaces_markdown_shortcodes' src/components/utils/emoji.rs && grep -q 'fn t20a_syntax_text_highlights_known_language_and_falls_back_cleanly' src/ui/syntax_text.rs && grep -q 'fn t20a_unknown_syntax_theme_falls_back_to_default' src/ui/syntax_text.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+### STEP 20B: Align `git2-hooks` `gix-path`, Drop Unused `parking_lot_core`, and Empty `deny.toml` Advisory Ignores
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 20B: Bump `git2-hooks/Cargo.toml` `gix-path` to `"0.14"`, drop unused direct `parking_lot_core` from root `Cargo.toml`, set `[advisories].ignore = []` in `deny.toml`, and reconcile `[bans].skip-tree` so `cargo deny --offline check` passes cleanly (`BUG-0109`, `TASK-0168`, D45).
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - git2-hooks/Cargo.toml
+  - Cargo.toml
+  - Cargo.lock
+  - deny.toml
+READ_ONLY_REFS:
+  - git2-hooks/src/hookspath.rs:300-306 (gix_path::env::shell sole call site)
+  - .github/workflows/ci.yml:125-135 (cargo deny check CI job)
+  - tombi.toml:4-8 (TOML formatting rules)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not relax `unsound = "all"`, `multiple-versions = "deny"`, `unknown-registry = "deny"`, or `unknown-git = "deny"`, do not add any copyleft license to `[licenses].allow`, and do not add `gix-path`, `gix-trace`, or `gix-validate` to `[bans].skip-tree`.
+
+[PRE_GATE]
+! cargo tree --locked -i heapless 2>/dev/null | grep -qE '^heapless v0\.8\.' && ! cargo tree --locked -i bincode 2>/dev/null | grep -q '^bincode '
+
+[MUTATION_SPEC]
+Goal: `git2-hooks` shares `gix-path 0.14.x` with `gix 0.91.0` (eliminating `gix-path`, `gix-trace`, and `gix-validate` duplicates), unused `parking_lot_core = "0.9"` is removed from root `Cargo.toml`, `deny.toml` has `[advisories].ignore = []` with `unsound = "all"`, and `cargo deny --offline check` exits `0` with zero errors, zero `unmatched-skip-root` warnings, and zero `advisory-not-detected` warnings.
+
+Contract & Behavior:
+  1. `git2-hooks/Cargo.toml` and `Cargo.lock` (`BUG-0109`):
+     - Bump `gix-path` from `"0.12"` to `"0.14"`, eliminating `gix-path 0.12.x`, `gix-trace 0.1.x`, and `gix-validate 0.11.x` from `Cargo.lock`.
+  2. `Cargo.toml` and `Cargo.lock` (`BUG-0109`, D45):
+     - Remove the unused direct dependency `parking_lot_core = "0.9"` from root `Cargo.toml`. Keep `jiff = "0.2"` in root `Cargo.toml` (dev-dependency `env_logger 0.11.9` pins `jiff 0.2.x` in `Cargo.lock` regardless).
+  3. `deny.toml` (`BUG-0109`, `TASK-0168`):
+     - Replace `[advisories].ignore = [...]` with `ignore = []` (removing `RUSTSEC-2025-0141` and `RUSTSEC-2026-0574..0582`). Keep `unsound = "all"`.
+     - Reconcile `[bans].skip-tree` for the updated dependency graph: prune any obsolete/unmatched entries (so `cargo deny --offline check` emits zero `unmatched-skip-root` warnings) and add minimal justified `skip-tree` entries only for upstream transitive duplicates that cannot be unified in workspace manifests (`jiff`, `parking_lot`, `parking_lot_core`, `lock_api`), with concise comments naming the upstream crates causing each split. Never skip `gix-path`, `gix-trace`, or `gix-validate`.
+     - Keep `[licenses].allow` permissive-only (do not add copyleft/weak-copyleft licenses).
+
+Must still work:
+  - `git2-hooks` builds and passes all hook execution tests using `gix_path::env::shell()`.
+  - Strict `cargo-deny` policy: `unsound = "all"`, `multiple-versions = "deny"`, `unknown-registry = "deny"`, `unknown-git = "deny"`, and both Linux targets (`x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`).
+
+Drops: none
+
+Tests:
+  - Supply-chain gate (`POST_GATE`): `cargo deny --offline check` exits `0` with `ignore = []`, `unsound = "all"`, zero `unmatched-skip-root` or `advisory-not-detected` warnings, `gix-path = "0.14"` in `git2-hooks/Cargo.toml`, and no direct `parking_lot_core` entry in root `Cargo.toml`.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && cargo deny --offline check && ! cargo deny --offline check 2>&1 | grep -qE 'unmatched-skip-root|advisory-not-detected' && ! grep -qE '^parking_lot_core[[:space:]]*=' Cargo.toml && grep -qE '^gix-path = "0\.14"$' git2-hooks/Cargo.toml && grep -qE '^ignore = \[\]$' deny.toml && grep -qE '^unsound = "all"$' deny.toml
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+### STEP 20C: Reject POSIX `\\\n` Line Continuation Bypasses in Unix External Editor Validator
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 20C: Reject unquoted and double-quoted POSIX backslash-newline (`\\\n`) line continuations in `src/popups/externaleditor.rs` so attackers cannot bypass `$()`, `PATH=`, or relative-executable checks (`BUG-0110`).
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - src/popups/externaleditor.rs
+READ_ONLY_REFS:
+  - src/popups/externaleditor.rs:198-370 (consume_single_quoted, consume_double_quoted, next_shell_word, extract_unix_editor_executable)
+  - src/popups/externaleditor.rs:1054-1120 (t19a_* Unix editor validation tests)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not weaken any existing `t17b_*`, `t18e_*`, or `t19a_*` tests or break single-quoted shell arguments.
+
+[PRE_GATE]
+grep -q 'LazyLock' src/components/utils/emoji.rs
+
+[MUTATION_SPEC]
+Goal: POSIX backslash-newline (`\\\n`) line continuations in unquoted or double-quoted Unix editor commands are rejected before `/bin/sh -c` execution so they cannot hide `$(...)` command substitution, `PATH=` overrides, or prefix env assignments before a relative executable (`BUG-0110`).
+
+Contract & Behavior:
+  1. `src/popups/externaleditor.rs` (`#[cfg(unix)]` tokenizer):
+     - In `consume_double_quoted`: when `qch == '\\'` and the next character is `'\n'`, return `Err` (e.g., `bail!("editor command must not contain line continuation")`) instead of consuming `'\n'` and continuing, closing double-quoted splits such as `true "$\\\n(./fake_editor)"`.
+     - In `next_shell_word`: when unquoted `ch == '\\'` and the next character is `'\n'`, return `Err` (e.g., `bail!("editor command must not contain line continuation")`) instead of pushing `'\n'` and setting `saw_quote_or_escape`, closing unquoted splits such as `PA\\\nTH=. fake_editor`, `FO\\\nO=1 ./fake_editor`, and `\\\nFOO=1 ./fake_editor`.
+     - Keep single-quoted content literal (POSIX `/bin/sh` does not strip `\\\n` inside single quotes) and preserve standard backslash escapes (`\"`, `\\`, `\$`, `` \` ``, `\ `).
+
+Must still work:
+  - All existing `t17b_*`, `t18e_*`, and `t19a_*` external editor tests, including single-quoted shell snippets (`sh -c 'printf ok > "$1" && true' sh`), non-`PATH` env prefixes (`EDITOR_OPT=1 ...`), and escaped spaces/quotes/dollar signs.
+
+Drops: none
+
+Tests:
+  - `t20c_rejects_posix_line_continuation_bypasses` (`src/popups/externaleditor.rs` `#[cfg(unix)]`): asserts `validate_editor_command` returns `Err` for `"true \"$\\\n(./fake_editor)\""`, `"PA\\\nTH=. fake_editor"`, `"FO\\\nO=1 ./fake_editor"`, and `"\\\nFOO=1 ./fake_editor"`; also creates an executable `./fake_editor` writing a marker file in a temp `work_dir` and calls `run_editor` for `"true \"$\\\n(./fake_editor)\""`, `"PA\\\nTH=. fake_editor"`, and `"FO\\\nO=1 ./fake_editor"` -> every call returns `Err` and the marker file is never created.
+  - `t20c_allows_valid_escapes_and_single_quoted_backslash_newline` (`src/popups/externaleditor.rs` `#[cfg(unix)]`): asserts `validate_editor_command` returns `Ok(())` for `"sh -c 'printf ok > \"$1\"' sh"`, `"EDITOR_OPT=\"a\\$b\" nvim"`, and `"sh -c 'printf \"%s\" \"\\\n\" > \"$1\"' sh"`.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn t20c_rejects_posix_line_continuation_bypasses' src/popups/externaleditor.rs && grep -q 'fn t20c_allows_valid_escapes_and_single_quoted_backslash_newline' src/popups/externaleditor.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+### STEP 20D: Reset `AsyncLog::current_head` on `fetch_helper` Failure, Guard Pre-Spawn `pending`, and Add Error-Path Tests
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 20D: Clear `AsyncLog::current_head` when `fetch_helper` errors, ensure pre-spawn setup errors never stick `pending` to `true`, and add deterministic error-path and closed-channel `notify` unit tests in `asyncgit/src/revlog.rs` (`BUG-0111`).
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - asyncgit/src/revlog.rs
+READ_ONLY_REFS:
+  - asyncgit/src/revlog.rs:148-196 (AsyncLog::fetch)
+  - asyncgit/src/revlog.rs:312-324 (AsyncLog::clear, AsyncLog::notify)
+  - asyncgit/src/sync/commit_filter.rs:11-15 (SharedCommitFilterFn)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not change `AsyncLog`'s public signatures or panic inside worker or notification error paths.
+
+[PRE_GATE]
+grep -q 'LazyLock' src/components/utils/emoji.rs
+
+[MUTATION_SPEC]
+Goal: when `AsyncLog::fetch` hits a pre-spawn error or a background `fetch_helper` failure, it leaves `pending == false` and clears `current_head` to `None` so subsequent `fetch()` retries succeed without `HEAD` moving, and both error paths plus closed-channel `notify` are verified by deterministic unit tests (`BUG-0111`).
+
+Contract & Behavior:
+  1. `asyncgit/src/revlog.rs` (`AsyncLog::fetch`):
+     - Do not leave `self.pending` stuck `true` if any fallible pre-spawn step (`self.clear()?`, `repo(&self.repo)?`, `self.current_head.lock()?`) returns `Err` (set `self.pending.store(true, Ordering::Relaxed)` only after all fallible pre-spawn setup succeeds right before `rayon_core::spawn`, or reset it via a guard on error).
+     - Clone `arc_current_head = Arc::clone(&self.current_head)` into the `rayon_core::spawn` worker closure. When `Self::fetch_helper(...)` returns `Err(e)`, log `log::error!(...)` and reset `*head = None` on `arc_current_head` (handling a poisoned mutex gracefully without panicking) before setting `arc_pending.store(false, Ordering::Relaxed)` and calling `Self::notify(&sender)`.
+     - Preserve `AsyncLog::notify` non-panicking behavior when the receiver is dropped (log error, do not panic).
+
+Must still work:
+  - `AsyncLog::fetch` returns `FetchStatus::Pending` while a fetch is running, `FetchStatus::NoChange` when `HEAD` has not changed after a successful fetch, and `FetchStatus::Started` when `HEAD` changes or after a failed fetch.
+  - Existing `test_smoke_in_subdir` and `test_env_variables` tests in `asyncgit/src/revlog.rs`.
+
+Drops: none
+
+Tests:
+  - `t20d_fetch_error_resets_current_head_and_allows_retry` (`asyncgit/src/revlog.rs` `mod tests`): initializes a temp repo (`repo_init()`), constructs `AsyncLog::new` with a `SharedCommitFilterFn` gated by an `Arc<AtomicBool>` that returns `Err(Error::Generic("transient failure".into()))` on the first fetch and `Ok(true)` on the second fetch -> first `fetch()` returns `Ok(FetchStatus::Started)`, receives `AsyncGitNotification::Log` on `rx` within a bounded timeout, asserts `!log.is_pending()` and `log.current_head().unwrap().is_none()`; flips the flag to succeed and calls `fetch()` again without moving `HEAD` -> returns `Ok(FetchStatus::Started)` (not `NoChange`), receives `AsyncGitNotification::Log`, and asserts `log.count().unwrap() >= 1` and `log.current_head().unwrap().is_some()`.
+  - `t20d_pre_spawn_error_does_not_stick_pending_and_notify_survives_closed_channel` (`asyncgit/src/revlog.rs` `mod tests`): (a) initializes a temp repo (`repo_init()`), constructs `AsyncLog::new`, poisons `log.current` via `std::panic::catch_unwind` so `head_changed()` succeeds and `clear()` returns `Err`, calls `log.fetch()` -> returns `Err` and asserts `!log.is_pending()`; (b) drops the `crossbeam_channel::Receiver` and calls `AsyncLog::notify(&tx)` -> completes without panicking.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn t20d_fetch_error_resets_current_head_and_allows_retry' asyncgit/src/revlog.rs && grep -q 'fn t20d_pre_spawn_error_does_not_stick_pending_and_notify_survives_closed_channel' asyncgit/src/revlog.rs
 
 [HALT_INVARIANT]
 Halt immediately after POST_GATE exits 0 and report verification status.

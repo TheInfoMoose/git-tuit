@@ -3,18 +3,23 @@ schema_version = 2
 [item]
 id = "TASK-0167"
 type = "task"
-title = "Replace syntect and two-face With a bincode-Free Syntax Highlighter (RUSTSEC-2025-0141)"
-status = "pending"
+title = "Deferred (TASK-0169 emoji.rs clippy::non_std_lazy_statics); re-queued as STEP 20A (TASK-0167, TASK-0169)"
+status = "closed"
 severity = "medium"
 scope_ref = "git_tuit"
 created_at = "2026-12-03T02:17:48Z"
-updated_at = "2026-12-03T02:56:16Z"
+updated_at = "2026-12-03T14:02:32Z"
 source_ref = "STEP 19C"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 480
 iteration_count = 1
+last_timer_session = "TASK-0167@2026-12-03T02:45:57Z"
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-03"
+commit = "56fd8a1"
+summary = "Completed per plan roadmap"

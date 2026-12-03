@@ -407,3 +407,10 @@ title = "Trusted Repo-Aware Global Config With includeIf and Positive Test (BUG-
 status = "closed"
 severity = "medium"
 created_at = "2026-12-03T00:15:52Z"
+
+[[items.tasks]]
+id = "TASK-0174"
+title = "Reset AsyncLog::current_head on fetch_helper Failure, Guard Pre-Spawn pending, and Add Error-Path Tests (BUG-0111)"
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T14:02:32Z"

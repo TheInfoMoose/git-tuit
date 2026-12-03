@@ -1,0 +1,20 @@
+schema_version = 2
+
+[item]
+id = "TASK-0171"
+type = "task"
+title = "Replace syntect/two-face With a bincode-Free Highlighter and Migrate emoji.rs to std::sync::LazyLock (TASK-0167, TASK-0169, RUSTSEC-2025-0141)"
+status = "open"
+severity = "medium"
+scope_ref = "git_tuit"
+created_at = "2026-12-03T14:02:32Z"
+updated_at = "2026-12-03T14:02:32Z"
+source_ref = "STEP 20A"
+
+[effort]
+logged_time_minutes = 0
+iteration_count = 1
+
+[history]
+recurrence_count = 0
+previous_fixes = []

@@ -1573,15 +1573,15 @@ created_at = "2026-12-03T02:17:48Z"
 
 [[items.tasks]]
 id = "TASK-0167"
-title = "Replace syntect and two-face With a bincode-Free Syntax Highlighter (RUSTSEC-2025-0141)"
-status = "pending"
+title = "Deferred (TASK-0169 emoji.rs clippy::non_std_lazy_statics); re-queued as STEP 20A (TASK-0167, TASK-0169)"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-03T02:17:48Z"
 
 [[items.tasks]]
 id = "TASK-0168"
-title = "Empty deny.toml Advisory Ignores and Verify Linux/MSRV Supply-Chain Gates"
-status = "pending"
+title = "Deferred (PRE_GATE waited on 19C); re-queued as STEP 20B (BUG-0109, TASK-0168)"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-03T02:17:48Z"
 
@@ -1591,3 +1591,24 @@ title = "Migrate src/components/utils/emoji.rs from once_cell::sync::Lazy to std
 status = "pending"
 severity = "high"
 created_at = "2026-12-03T02:54:44Z"
+
+[[items.tasks]]
+id = "TASK-0171"
+title = "Replace syntect/two-face With a bincode-Free Highlighter and Migrate emoji.rs to std::sync::LazyLock (TASK-0167, TASK-0169, RUSTSEC-2025-0141)"
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T14:02:32Z"
+
+[[items.tasks]]
+id = "TASK-0172"
+title = "Align git2-hooks gix-path, Drop Unused parking_lot_core, and Empty deny.toml Advisory Ignores (BUG-0109, TASK-0168)"
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T14:02:32Z"
+
+[[items.tasks]]
+id = "TASK-0173"
+title = 'Reject POSIX \\\n Line Continuation Bypasses in Unix External Editor Validator (BUG-0110)'
+status = "open"
+severity = "medium"
+created_at = "2026-12-03T14:02:32Z"
