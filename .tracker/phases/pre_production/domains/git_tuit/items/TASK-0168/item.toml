@@ -1,0 +1,20 @@
+schema_version = 2
+
+[item]
+id = "TASK-0168"
+type = "task"
+title = "Empty deny.toml Advisory Ignores and Verify Linux/MSRV Supply-Chain Gates"
+status = "open"
+severity = "medium"
+scope_ref = "git_tuit"
+created_at = "2026-12-03T02:17:48Z"
+updated_at = "2026-12-03T02:17:48Z"
+source_ref = "STEP 19D"
+
+[effort]
+logged_time_minutes = 0
+iteration_count = 1
+
+[history]
+recurrence_count = 0
+previous_fixes = []
