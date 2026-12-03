@@ -124,6 +124,53 @@ pub fn get_global_config_string(key: &str) -> Result<Option<String>> {
 	get_config_string_from_config(&cfg, key)
 }
 
+const TRUSTED_CONFIG_LEVELS: [git2::ConfigLevel; 4] = [
+	git2::ConfigLevel::Global,
+	git2::ConfigLevel::XDG,
+	git2::ConfigLevel::System,
+	git2::ConfigLevel::ProgramData,
+];
+
+/// get string from trusted global/XDG/system git config evaluated for
+/// `repo_path` (preserving `[includeIf "gitdir:..."]` while ignoring
+/// repo-local, worktree, and app config)
+pub fn get_trusted_config_string(
+	repo_path: &RepoPath,
+	key: &str,
+) -> Result<Option<String>> {
+	scope_time!("get_trusted_config_string");
+
+	let repo = repo(repo_path)?;
+	let cfg = repo.config()?;
+
+	for level in TRUSTED_CONFIG_LEVELS {
+		let level_cfg = match cfg.open_level(level) {
+			Ok(level_cfg) => level_cfg,
+			Err(err) if err.code() == git2::ErrorCode::NotFound => {
+				continue;
+			}
+			Err(err) => return Err(err.into()),
+		};
+
+		match level_cfg.get_entry(key) {
+			Ok(entry) => {
+				return if entry.has_value() {
+					Ok(entry
+						.value()
+						.ok()
+						.map(std::string::ToString::to_string))
+				} else {
+					Ok(None)
+				};
+			}
+			Err(err) if err.code() == git2::ErrorCode::NotFound => {}
+			Err(err) => return Err(err.into()),
+		};
+	}
+
+	Ok(None)
+}
+
 pub fn get_config_string_repo(
 	repo: &Repository,
 	key: &str,
@@ -221,6 +268,173 @@ mod tests {
 		assert_eq!(
 			get_config_string_from_config(&cfg, "this.doesnt.exist")
 				.unwrap(),
+			None
+		);
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t18d_global_config_reads_some_in_isolated_home() {
+		const CHILD: &str = "ASYNCGIT_T18D_GLOBAL_CONFIG_CHILD";
+		if std::env::var_os(CHILD).is_none() {
+			let td = tempfile::TempDir::new().unwrap();
+			let home_dir = td.path().join("home");
+			let xdg_dir = td.path().join("xdg");
+			std::fs::create_dir_all(&home_dir).unwrap();
+			std::fs::create_dir_all(&xdg_dir).unwrap();
+			std::fs::write(
+				home_dir.join(".gitconfig"),
+				"[gitui \"t18d\"]\n\tglobalkey = trusted-editor\n",
+			)
+			.unwrap();
+
+			let status = std::process::Command::new(
+				std::env::current_exe().unwrap(),
+			)
+			.args([
+				"--exact",
+				"sync::config::tests::t18d_global_config_reads_some_in_isolated_home",
+			])
+			.env(CHILD, "1")
+			.env("HOME", &home_dir)
+			.env("XDG_CONFIG_HOME", &xdg_dir)
+			.env("GIT_CONFIG_NOSYSTEM", "1")
+			.env_remove("GIT_CONFIG_GLOBAL")
+			.status()
+			.unwrap();
+			assert!(status.success(), "child test failed: {status}");
+			return;
+		}
+
+		assert_eq!(
+			get_global_config_string("gitui.t18d.globalkey").unwrap(),
+			Some("trusted-editor".into())
+		);
+		assert_eq!(
+			get_global_config_string("gitui.t18d.missingkey")
+				.unwrap(),
+			None
+		);
+
+		let (_td, repo) = repo_init().unwrap();
+		repo.config()
+			.unwrap()
+			.set_str("gitui.t18d.localonly", "evil-local")
+			.unwrap();
+		assert_eq!(
+			get_global_config_string("gitui.t18d.localonly").unwrap(),
+			None
+		);
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn t18d_trusted_config_honors_include_if_and_ignores_local() {
+		const CHILD: &str = "ASYNCGIT_T18D_TRUSTED_CONFIG_CHILD";
+		const REPO_A_ENV: &str = "ASYNCGIT_T18D_REPO_A";
+		const REPO_B_ENV: &str = "ASYNCGIT_T18D_REPO_B";
+
+		if std::env::var_os(CHILD).is_none() {
+			let td = tempfile::TempDir::new().unwrap();
+			let base = td.path().canonicalize().unwrap();
+			let home_dir = base.join("home");
+			let xdg_dir = base.join("xdg");
+			let match_dir = base.join("matched");
+			let other_dir = base.join("other");
+			let matched_repo_dir = match_dir.join("repo_a");
+			let outside_repo_dir = other_dir.join("repo_b");
+
+			std::fs::create_dir_all(&home_dir).unwrap();
+			std::fs::create_dir_all(&xdg_dir).unwrap();
+			std::fs::create_dir_all(&matched_repo_dir).unwrap();
+			std::fs::create_dir_all(&outside_repo_dir).unwrap();
+
+			let inc_file = home_dir.join("matched.gitconfig");
+			std::fs::write(
+				&inc_file,
+				"[gitui \"t18d\"]\n\teditor = include-if-editor\n",
+			)
+			.unwrap();
+
+			let gitconfig = format!(
+				"[gitui \"t18d\"]\n\teditor = base-global\n[includeIf \"gitdir:{}/\"]\n\tpath = {}\n",
+				match_dir.display(),
+				inc_file.display(),
+			);
+			std::fs::write(home_dir.join(".gitconfig"), gitconfig)
+				.unwrap();
+
+			let matched_repo =
+				git2::Repository::init(&matched_repo_dir).unwrap();
+			matched_repo
+				.config()
+				.unwrap()
+				.set_str("gitui.t18d.editor", "evil-local")
+				.unwrap();
+
+			let outside_repo =
+				git2::Repository::init(&outside_repo_dir).unwrap();
+			let mut outside_cfg = outside_repo.config().unwrap();
+			outside_cfg
+				.set_str("gitui.t18d.editor", "evil-local")
+				.unwrap();
+			outside_cfg
+				.set_str("gitui.t18d.localonly", "evil-only")
+				.unwrap();
+
+			let status = std::process::Command::new(
+				std::env::current_exe().unwrap(),
+			)
+			.args([
+				"--exact",
+				"sync::config::tests::t18d_trusted_config_honors_include_if_and_ignores_local",
+			])
+			.env(CHILD, "1")
+			.env(REPO_A_ENV, matched_repo.path())
+			.env(REPO_B_ENV, outside_repo.path())
+			.env("HOME", &home_dir)
+			.env("XDG_CONFIG_HOME", &xdg_dir)
+			.env("GIT_CONFIG_NOSYSTEM", "1")
+			.env_remove("GIT_CONFIG_GLOBAL")
+			.status()
+			.unwrap();
+			assert!(status.success(), "child test failed: {status}");
+			return;
+		}
+
+		let matched_path: RepoPath =
+			std::env::var(REPO_A_ENV).unwrap().as_str().into();
+		let outside_path: RepoPath =
+			std::env::var(REPO_B_ENV).unwrap().as_str().into();
+
+		assert_eq!(
+			get_trusted_config_string(
+				&matched_path,
+				"gitui.t18d.editor"
+			)
+			.unwrap(),
+			Some("include-if-editor".into())
+		);
+		assert_eq!(
+			get_config_string(&matched_path, "gitui.t18d.editor")
+				.unwrap(),
+			Some("evil-local".into())
+		);
+
+		assert_eq!(
+			get_trusted_config_string(
+				&outside_path,
+				"gitui.t18d.editor"
+			)
+			.unwrap(),
+			Some("base-global".into())
+		);
+		assert_eq!(
+			get_trusted_config_string(
+				&outside_path,
+				"gitui.t18d.localonly"
+			)
+			.unwrap(),
 			None
 		);
 	}
