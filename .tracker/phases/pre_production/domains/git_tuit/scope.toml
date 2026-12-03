@@ -1609,6 +1609,6 @@ created_at = "2026-12-03T14:02:32Z"
 [[items.tasks]]
 id = "TASK-0173"
 title = 'Reject POSIX \\\n Line Continuation Bypasses in Unix External Editor Validator (BUG-0110)'
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-03T14:02:32Z"
