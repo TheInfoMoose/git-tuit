@@ -43,7 +43,16 @@
 - **Neon** never commits, never edits this file, and never edits the forbidden paths. It files bugs and scope lapses as **pending** neb items.
 - **Two failures** on one step → the step is deferred. A step whose `PRE_GATE` then fails is deferred without running. Too many deferrals (`max(2, ⌈steps/3⌉)`) stop the phase early.
 
-**Phase goal (Phase 20):** finish Phase 19's supply-chain remediation (`TASK-0167`, `TASK-0168`, `TASK-0169`, `BUG-0109`) so `bincode`, `syntect`, `two-face`, and direct `once_cell`/`parking_lot_core` are removed and `cargo deny --offline check` passes with `[advisories].ignore = []`, and close both Phase 19 review defects (`BUG-0110` POSIX `\\\n` editor bypass and `BUG-0111` `AsyncLog::current_head` error reset + tests).
+**Phase goal (Phase 21):** resolve Phase 20's `SyntaxText` review regressions (`theme.foreground` base styling, nested span layering, `O(M log M)` line sweep, and non-default/nested theme tests) and replace the split `theme.ron` parser and `save_patch` rewriter with a single lenient per-field parser supporting mixed `Some(x)`/bare values, 10 semantic role keys with explicit per-field override precedence, and updated `THEMES.md` documentation.
+
+**Phase 21 format:** contract steps (outcome steps v2 with the TASK-0091 rule and a Tests list per step). Takes Phase 20 review `[next-phase]` findings `F1`+`F2`+`F4` (`src/ui/syntax_text.rs`) in `STEP 21A`, then unified lenient per-field `theme.ron` loading + `save_patch` removal (`BUG-0101`, `D33`) in `STEP 21B`, semantic role keys and override precedence (`D32`, `D47`) in `STEP 21C`, and `THEMES.md` role/precedence documentation (`TASK-0140`) in `STEP 21D`. `FEAT-0003` helpers (`commandbar_key`, `commandbar_splitter`, `section_header`, `info_title`) wait for Phase 22 (`D48`).
+
+**Phase 21 decisions (user, 2026-12-04):**
+- **D47 Semantic role key mapping (`D32`, resolving Q2):** 10 optional role keys (`canvas`, `panel`, `primary`, `bright`, `dim`, `rule`, `alert`, `add`, `delete`, `selection`) each accept `Some(Color)` or bare `Color` and apply after the base (`amber`/`classic`) and before explicit per-field overrides: `canvas` -> `canvas_bg`; `panel` -> `panel_bg`, `cmdbar_bg`; `primary` -> `command_fg`, `diff_file_modified`, `commit_author`, `branch_fg`, `border_focused_fg`; `bright` -> `selected_tab`, `selection_fg`, `diff_file_moved`, `commit_hash`, `push_gauge_fg`, `tag_fg`, `block_title_focused`, `scroll_thumb_fg`; `dim` -> `disabled_fg`, `commit_time`; `rule` -> `push_gauge_bg`, `scroll_track_fg`, `rule_fg`; `alert` -> `danger_fg`, `attention_fg`; `add` -> `diff_line_add`, `diff_file_added`; `delete` -> `diff_line_delete`, `diff_file_removed`; `selection` -> `selection_bg`. `use_selection_fg`, `line_break`, and `syntax` remain per-field only.
+- **D48 `FEAT-0003` helpers:** defer `commandbar_key`, `commandbar_splitter`, `section_header`, and `info_title` to Phase 22 where their production callers (`FEAT-0005`, `TASK-0008`, `TASK-0009`) land, avoiding `#[allow(dead_code)]` under `#![deny(dead_code)]` (`src/main.rs:39`).
+- **D49 Phase 20 review triage:** combine `[next-phase]` findings `F1`, `F2`, and `F4` (`src/ui/syntax_text.rs`) as `STEP 21A`; keep `F5`–`F7` in `backlog` and `F3` dropped (`D42`).
+
+_Phase 20 goal (done, reviewed 2026-12-03; 20A–20D landed; F1, F2, F4 in 21A; F5, F6, F7 in backlog; F3 dropped):_ finish Phase 19's supply-chain remediation (`TASK-0167`, `TASK-0168`, `TASK-0169`, `BUG-0109`) so `bincode`, `syntect`, `two-face`, and direct `once_cell`/`parking_lot_core` are removed and `cargo deny --offline check` passes with `[advisories].ignore = []`, and close both Phase 19 review defects (`BUG-0110` POSIX `\\\n` editor bypass and `BUG-0111` `AsyncLog::current_head` error reset + tests).
 
 **Phase 20 format:** contract steps (outcome steps v2 with the TASK-0091 rule and a Tests list per step). Takes re-staged `19C` (`TASK-0167`) + `TASK-0169` (`emoji.rs` `std::sync::LazyLock` unblocker) first so workspace `clippy` is green, then `BUG-0109` + re-staged `19D` (`TASK-0168`) to align `git2-hooks` `gix-path` `"0.14"` and empty `deny.toml` advisory ignores, then `BUG-0110` (`externaleditor.rs` `\\\n` hardening) and `BUG-0111` (`asyncgit/src/revlog.rs` error-path state reset and tests). Low/pre-existing Phase 19 review items (`BUG-0112`, `BUG-0113`, `TASK-0170`) remain parked in `backlog`.
 
@@ -176,10 +185,10 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 
 | # | Step | Command | Scope | Target Files | Waits on |
 | :---: | :--- | :---: | :--- | :--- | :--- |
-| 1 | **STEP 20A** | `/boost` | Replace `syntect`/`two-face` With a `bincode`-Free Highlighter and Migrate `emoji.rs` to `std::sync::LazyLock` (`TASK-0167`, `TASK-0169`, `RUSTSEC-2025-0141`) | `Cargo.toml`, `Cargo.lock`, `src/components/utils/emoji.rs`, `src/ui/syntax_text.rs`, `src/ui/style.rs`, `THEMES.md` | — |
-| 2 | **STEP 20B** | `/goal` | Align `git2-hooks` `gix-path`, Drop Unused `parking_lot_core`, and Empty `deny.toml` Advisory Ignores (`BUG-0109`, `TASK-0168`) | `git2-hooks/Cargo.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml` | `STEP 20A` |
-| 3 | **STEP 20C** | `/goal` | Reject POSIX `\\\n` Line Continuation Bypasses in Unix External Editor Validator (`BUG-0110`) | `src/popups/externaleditor.rs` | `STEP 20A` |
-| 4 | **STEP 20D** | `/goal` | Reset `AsyncLog::current_head` on `fetch_helper` Failure, Guard Pre-Spawn `pending`, and Add Error-Path Tests (`BUG-0111`) | `asyncgit/src/revlog.rs` | `STEP 20A` |
+| 1 | **STEP 21A** | `/boost` | Apply `theme.foreground`, Layer Nested Spans, Use `O(M log M)` Sweep, and Strengthen `SyntaxText` Tests (Phase 20 `F1`, `F2`, `F4`) | `src/ui/syntax_text.rs` | — |
+| 2 | **STEP 21B** | `/goal` | Unified Lenient Per-Field `theme.ron` Loader and Drop `save_patch` Rewriting (`BUG-0101`, `D33`) | `src/ui/style.rs` | `STEP 21A` |
+| 3 | **STEP 21C** | `/goal` | Add Semantic Role Keys and Override Precedence to `theme.ron` Loader (`D32`, `D47`) | `src/ui/style.rs` | `STEP 21B` |
+| 4 | **STEP 21D** | `/goal` | Document Unified `theme.ron` Syntax, Semantic Roles, and Precedence in `THEMES.md` (`TASK-0140`) | `THEMES.md` | `STEP 21C` |
 
 ### Completed
 
@@ -321,6 +330,10 @@ _Phase 2 goal (done, reviewed 2026-11-21):_ the GitHub workflows are Linux-only 
 | **STEP 19B** | ✅ 8fc1ef28 | `/boost` | Eliminate `heapless 0.8` From the Dependency Graph (`BUG-0060`, `RUSTSEC-2026-0574..0582`; follow-ups `BUG-0109` in `20B`, `BUG-0111` in `20D`) | `asyncgit/Cargo.toml`, `Cargo.toml`, `Cargo.lock`, `asyncgit/src/*.rs`, `.clippy.toml` +5 |
 | STEP 19C | ↪ withdrawn | `/boost` | Deferred (`TASK-0169` `emoji.rs` `clippy::non_std_lazy_statics`); re-queued as `STEP 20A` (`TASK-0167`, `TASK-0169`) | `Cargo.toml`, `Cargo.lock`, `src/ui/syntax_text.rs`, `src/ui/style.rs`, `THEMES.md` |
 | STEP 19D | ↪ withdrawn | `/goal` | Deferred (`PRE_GATE` waited on `19C`); re-queued as `STEP 20B` (`BUG-0109`, `TASK-0168`) | `deny.toml` |
+| **STEP 20A** | ✅ dc7aecff | `/boost` | Replace `syntect`/`two-face` With a `bincode`-Free Highlighter and Migrate `emoji.rs` to `std::sync::LazyLock` (`TASK-0167`, `TASK-0169`, `RUSTSEC-2025-0141`) | `Cargo.toml`, `Cargo.lock`, `src/components/utils/emoji.rs`, `src/ui/syntax_text.rs`, `src/ui/style.rs`, `THEMES.md` |
+| **STEP 20B** | ✅ 9c1f0c4b | `/goal` | Align `git2-hooks` `gix-path`, Drop Unused `parking_lot_core`, and Empty `deny.toml` Advisory Ignores (`BUG-0109`, `TASK-0168`) | `git2-hooks/Cargo.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml` |
+| **STEP 20C** | ✅ d9abb415 | `/goal` | Reject POSIX `\\\n` Line Continuation Bypasses in Unix External Editor Validator (`BUG-0110`) | `src/popups/externaleditor.rs` |
+| **STEP 20D** | ✅ 490b12ff | `/goal` | Reset `AsyncLog::current_head` on `fetch_helper` Failure, Guard Pre-Spawn `pending`, and Add Error-Path Tests (`BUG-0111`) | `asyncgit/src/revlog.rs` |
 
 ### User Step: IMAGE
 
@@ -364,12 +377,8 @@ Outlines only (goal + step titles). Full step blocks are written in a fresh `pha
 - **D37 Styling & customizability:** finish full Amber CRT chrome across command bar, panes, tags, and popups alongside the unified role-based `theme.ron` loader (`D32`, `D33`); drop the base-less UI command-bar nag banner (`D34` dropped; `TASK-0140` closes without UI banner).
 - **D38 Multi-OS gate:** add macOS (`aarch64-apple-darwin`, `x86_64-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) CI/CD and release builds strictly after Linux usability and full theming are signed off.
 
-- **Phase 21 — Theme customizability: unified parser & semantic role tokens (risky).** Goal: replace the split patch/legacy theme loader and file-rewriting code with a single lenient `theme.ron` parser supporting mixed `Some(x)`/bare values and concise semantic role keys while keeping per-field overrides and upstream `~/.config/gitui/` compatibility.
-  - Done when: one parser loads patch, legacy full-format, and mixed `Some`/bare `theme.ron` files per field (`BUG-0101`); semantic role keys fill their mapped `Theme` fields while explicit per-field keys win (`D32`); `gitui` never rewrites `theme.ron` on disk (`save_patch` removed, `D33`); remaining semantic style helpers (`commandbar_key`, `commandbar_splitter`, `section_header`, `info_title`, `FEAT-0003`) are wired and tested; `THEMES.md` documents role tokens and precedence (`TASK-0140` closes without UI banner).
-  - Steps: Single Lenient Per-Field `theme.ron` Loader (`BUG-0101`) · Drop `save_patch` In-Place Theme Rewriting · Add Semantic Role Keys and Override Precedence · Add Remaining Semantic Theme Style Helpers (`FEAT-0003`) · Document Role Customization in `THEMES.md`
-  - Dropped behavior: automatic in-place conversion of legacy `theme.ron` files (`save_patch`), and the previously planned command-bar nag banner for base-less `theme.ron` files (`D34`).
 - **Phase 22 — Full Amber CRT UI chrome migration (routine).** Goal: complete porting the Nebulous/Orrery Amber CRT aesthetic across the command bar, all workspace panes, tag labels, and all modal popups with zero `Color::Reset` holes or mixed border styles.
-  - Done when: the command bar renders themed key badges and splitters (`FEAT-0005`, `P3-05`); all primary panes (`Status`, `Revlog`, `Files`, `Stashing`, `StashList`, `Details`, `Diff`, `SyntaxText`, `TextInput`) use the shared plain-border blocks, padded titles, and `section_header`/`info_title` helpers (`TASK-0008`, `P3-06`); unselected tag labels paint on the canvas instead of `Color::Reset` (`BUG-0100`); every `Clear`-based popup repaints `panel_bg` and uses `ui::popup_block`, fixing `MsgPopup::show_info` and `ExternalEditorPopup` styles (`TASK-0009`, `P3-07`, `FEAT-0002`).
+  - Done when: the command bar renders themed key badges and splitters (`FEAT-0005`, `P3-05`); all primary panes (`Status`, `Revlog`, `Files`, `Stashing`, `StashList`, `Details`, `Diff`, `SyntaxText`, `TextInput`) use the shared plain-border blocks, padded titles, and `section_header`/`info_title` helpers (`TASK-0008`, `P3-06`, `FEAT-0003`); unselected tag labels paint on the canvas instead of `Color::Reset` (`BUG-0100`); every `Clear`-based popup repaints `panel_bg` and uses `ui::popup_block`, fixing `MsgPopup::show_info` and `ExternalEditorPopup` styles (`TASK-0009`, `P3-07`, `FEAT-0002`).
   - Steps: Command Bar Key Badges and Splitters (`FEAT-0005`) · Migrate Status, Stashing, and Diff Panes (`TASK-0008` part 1) · Migrate Log, Details, and Files Panes + Tag Canvas Paint (`TASK-0008` part 2, `BUG-0100`) · Migrate Core Dialog, Input, and Editor Popups (`TASK-0009` part 1) · Migrate List, Remote, and Inspection Popups (`TASK-0009` part 2)
 - **Phase 23 — Linux usability polish, snapshots & Linux sign-off (routine).** Goal: resolve the remaining high/medium Linux usability bugs, update `insta` snapshots and `README.md` to match the completed Amber CRT UI, and sign off on the Linux release build before starting additional OS targets.
   - Done when: failed history loads surface an error instead of panicking in the rayon worker (`BUG-0075`); the command bar lays out cleanly on narrow terminals without blank leading rows (`BUG-0058`, `P2-24`); medium usability bugs (`BUG-0067` log selection vs pending restore, `BUG-0073` remote tag delete `pre-push` ref, `BUG-0081` blocked commit key consumption, `BUG-0082` `core.commentChar=auto`) are fixed; all `insta` snapshots and `README.md` reflect the finished Amber CRT UI (`TASK-0010`); user confirms Linux sign-off.
@@ -380,7 +389,6 @@ Outlines only (goal + step titles). Full step blocks are written in a fresh `pha
 
 ### Open Questions
 
-- **Q2 (Phase 21, D32/D37):** exact semantic role key list and which `Theme` fields each role drives (e.g., `canvas`, `panel`, `primary`, `bright`, `dim`, `rule`, `alert`, `add`, `delete`). Ask at `/phase-plan 21`.
 - **Q3 (Phase 24, D38):** should Windows releases in `cd.yml` ship `.zip`/`.tar.gz` archives only, or also build an `.msi` installer via `wix/` (currently in `**Forbidden paths:**`)? Ask at `/phase-plan 24` after Linux sign-off.
 
 ### Parked
@@ -8204,6 +8212,209 @@ Tests:
 
 [POST_GATE]
 cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn t20d_fetch_error_resets_current_head_and_allows_retry' asyncgit/src/revlog.rs && grep -q 'fn t20d_pre_spawn_error_does_not_stick_pending_and_notify_survives_closed_channel' asyncgit/src/revlog.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+## Phase 21: Syntax Highlighter Fixes & Unified Role-Based Theme Customizability
+
+### STEP 21A: Apply `theme.foreground`, Layer Nested Spans, Use `O(M log M)` Sweep, and Strengthen `SyntaxText` Tests
+
+* **Recommended Command:** `/boost`
+
+```text
+[STEP_ID]
+STEP 21A: Apply `theme.foreground` as base style, layer nested span styles outer-to-inner with an `O(M log M)` sweep in `build_syntax_line`, and strengthen `src/ui/syntax_text.rs` tests for non-default themes, base foreground, and nested spans (Phase 20 `F1`, `F2`, `F4`).
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - src/ui/syntax_text.rs
+READ_ONLY_REFS:
+  - src/ui/syntax_text.rs:96-109 (resolve_theme)
+  - src/ui/syntax_text.rs:156-285 (arborium_style_to_tui, resolve_spans, build_syntax_line)
+  - src/ui/syntax_text.rs:572-643 (existing syntax_text tests)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not change `SyntaxText`'s public struct or `AsyncSyntaxJob` signatures.
+
+[PRE_GATE]
+grep -q 'arborium_theme' src/ui/syntax_text.rs
+
+[MUTATION_SPEC]
+Goal: unhighlighted text and modifier-only spans inherit `theme.foreground` instead of emitting `fg: None`, nested spans layer outer-to-inner styles instead of dropping outer `fg`/modifiers, `build_syntax_line` runs in `O(M log M)` rather than `O(M^2)` on single-line minified files, and tests verify non-default themes, base foreground, and nested spans.
+
+Contract & Behavior:
+  1. `src/ui/syntax_text.rs` (`build_syntax_line`, `arborium_style_to_tui`, and `SyntaxText::highlight`):
+     - Derive a base `ratatui::style::Style` from `theme.foreground` (using `Color::Rgb(fg.r, fg.g, fg.b)` when `Some`, falling back to `Style::default()` when `None`) and pass/apply it to `build_syntax_line` so both unhighlighted lines (`active.is_empty()`) and uncaptured segments inherit the theme's base foreground.
+     - In `build_syntax_line`, replace the `O(M^2)` per-window `active.iter().filter(...)` scan with an `O(M log M)` sorted boundary/event sweep (maintaining active spans across segments) and compute each segment's `Style` by patching `base_style` with active spans ordered outer-to-inner (`(Reverse(span.end - span.start), span.pattern_index)` or equivalent nesting order) via `Style::patch`, so modifier-only inner spans (`italic`, `bold`, `strikethrough`) preserve outer `fg` and modifiers while inner `fg` overrides outer `fg`.
+     - Coalesce adjacent segments with equal `Style` as before; handle empty lines and empty `active` slices without panicking.
+
+Must still work:
+  - `AsyncSyntaxJob` cancellation/generation tracking, UTF-8 boundary clamping, `\r\n` stripping, and fallback from unknown theme names to `DEFAULT_SYNTAX_THEME`.
+  - Existing `t20a_syntax_text_highlights_known_language_and_falls_back_cleanly` and `t20a_unknown_syntax_theme_falls_back_to_default` tests.
+
+Drops: none
+
+Tests:
+  - `t21a_non_default_theme_and_base_foreground_apply` (`src/ui/syntax_text.rs` `mod tests`): highlights a Rust snippet with `"dracula"` vs `"one-dark"` and a plain-text file (`"notes.unknownext"`) with `"one-dark"` -> `"dracula"` produces distinct foreground RGB colors from `"one-dark"`, and plain-text / uncaptured spans have `fg.is_some()` matching `theme.foreground`.
+  - `t21a_nested_spans_layer_outer_fg_and_inner_modifiers_in_linearithmic_time` (`src/ui/syntax_text.rs` `mod tests`): (a) highlights Markdown containing a heading with nested emphasis (`"# *Hello* world\n"`) -> the emphasized span retains both a foreground color and `Modifier::ITALIC` (plus heading style); (b) calls `build_syntax_line` directly with 10,000 overlapping/adjacent `ResolvedSpan`s on one line -> completes cleanly with merged/ordered spans and no quadratic stall.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn t21a_non_default_theme_and_base_foreground_apply' src/ui/syntax_text.rs && grep -q 'fn t21a_nested_spans_layer_outer_fg_and_inner_modifiers_in_linearithmic_time' src/ui/syntax_text.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+### STEP 21B: Unified Lenient Per-Field `theme.ron` Loader and Drop `save_patch` Rewriting
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 21B: Replace `ThemePatchFile` and `OldThemeFile` with a single lenient per-field `theme.ron` loader accepting mixed `Some(x)` and bare `x` values, and remove `save_patch` so `theme.ron` is never rewritten on disk (`BUG-0101`, `D33`).
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - src/ui/style.rs
+READ_ONLY_REFS:
+  - src/ui/style.rs:64-369 (ThemePatchFile, OldThemeFile, deserialize_optional_string)
+  - src/ui/style.rs:681-829 (save_patch, resolve_patch, load_with_notice, init)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not change `Theme` public method signatures or color defaults.
+
+[PRE_GATE]
+grep -q 'fn t21a_non_default_theme_and_base_foreground_apply' src/ui/syntax_text.rs
+
+[MUTATION_SPEC]
+Goal: any valid `theme.ron` (patch `Some(x)`, legacy bare `x`, or mixed `Some(x)` and bare `x` in the same file) loads through a single parser, and `gitui` never writes or modifies `theme.ron` on disk (`BUG-0101`, `D33`).
+
+Contract & Behavior:
+  1. `src/ui/style.rs` (unified theme file deserialization and `Theme::load_with_notice`):
+     - Replace the separate `ThemePatchFile` and `OldThemeFile` structs with one unified `Deserialize` struct where every field (`base`, all `Color` fields, `use_selection_fg`, `line_break`, `syntax`) uses a generic lenient per-field deserializer that accepts either bare `T` or `Option<T>` (`Some(T)` / `None`), so `Some(x)` and bare `x` can be mixed freely per field in the same `theme.ron` file.
+     - Remove `Theme::save_patch` and all file-writing calls from `load_with_notice` / `init` (`D33`).
+     - Keep `resolve_patch` semantics: `base: None` (absent or `None`) applies onto `Theme::classic()` and returns the info notice naming `base: Some("amber")`; `base` `"amber"` / `"classic"` match trimmed and ASCII case-insensitively; unknown `base` logs a warning and falls back to `Theme::classic()`; unreadable/unparseable files log an error and fall back to `Theme::classic()`; missing file uses `Theme::default()` when `COLORTERM` is `truecolor`/`24bit` and `Theme::classic()` otherwise.
+
+Must still work:
+  - All existing `src/ui/style.rs` unit tests for `amber`/`classic` bases, case-insensitive `base`, base-less notice, and `COLORTERM` detection.
+
+Drops:
+  - automatic in-place conversion of legacy `theme.ron` files (`save_patch`) (`D33`).
+
+Tests:
+  - `t21b_mixed_some_and_bare_fields_load_without_rewriting_file` (`src/ui/style.rs` `mod tests`): writes a temp `theme.ron` mixing `base: "amber"`, bare `selected_tab: "Red"`, wrapped `command_fg: Some("Blue")`, bare `use_selection_fg: false`, and wrapped `line_break: Some("~")` -> `Theme::init_for` loads every override onto the amber base and the file's exact bytes on disk are unchanged.
+  - `t21b_legacy_baseless_file_loads_classic_with_notice_and_never_rewrites` (`src/ui/style.rs` `mod tests`): writes a temp legacy bare-field `theme.ron` without `base` -> `Theme::load_with_notice` applies overrides onto `Theme::classic()`, returns `Some(notice)` mentioning `base: Some("amber")`, and leaves the file on disk untouched.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn t21b_mixed_some_and_bare_fields_load_without_rewriting_file' src/ui/style.rs && grep -q 'fn t21b_legacy_baseless_file_loads_classic_with_notice_and_never_rewrites' src/ui/style.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+### STEP 21C: Add Semantic Role Keys and Override Precedence to `theme.ron` Loader
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 21C: Add the 10 optional semantic role keys (`canvas`, `panel`, `primary`, `bright`, `dim`, `rule`, `alert`, `add`, `delete`, `selection`) to the unified `theme.ron` loader with base -> role -> explicit per-field precedence (`D32`, `D47`).
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - src/ui/style.rs
+READ_ONLY_REFS:
+  - src/ui/style.rs:30-62 (Theme struct)
+  - src/ui/style.rs:709-737 (resolve_patch)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not add `commandbar_key`, `commandbar_splitter`, `section_header`, or `info_title` here (`D48`).
+
+[PRE_GATE]
+grep -q 'fn t21b_mixed_some_and_bare_fields_load_without_rewriting_file' src/ui/style.rs
+
+[MUTATION_SPEC]
+Goal: users can customize `theme.ron` concisely via 10 semantic role keys (bare or `Some(Color)`), while explicit per-field keys always override any role-driven value (`D32`, `D47`).
+
+Contract & Behavior:
+  1. `src/ui/style.rs` (unified theme file struct and application order):
+     - Add 10 optional `Color` role fields (using the same lenient `Some(Color)` / bare `Color` deserializer) to the unified theme file struct:
+       - `canvas` -> `canvas_bg`
+       - `panel` -> `panel_bg`, `cmdbar_bg`
+       - `primary` -> `command_fg`, `diff_file_modified`, `commit_author`, `branch_fg`, `border_focused_fg`
+       - `bright` -> `selected_tab`, `selection_fg`, `diff_file_moved`, `commit_hash`, `push_gauge_fg`, `tag_fg`, `block_title_focused`, `scroll_thumb_fg`
+       - `dim` -> `disabled_fg`, `commit_time`
+       - `rule` -> `push_gauge_bg`, `scroll_track_fg`, `rule_fg`
+       - `alert` -> `danger_fg`, `attention_fg`
+       - `add` -> `diff_line_add`, `diff_file_added`
+       - `delete` -> `diff_line_delete`, `diff_file_removed`
+       - `selection` -> `selection_bg`
+     - Apply layers strictly in order: (1) resolved base (`Theme::default()` for `"amber"`, `Theme::classic()` for `"classic"` or absent `base`), (2) set semantic role keys onto their mapped `Theme` fields, (3) explicit per-field keys (`ThemePatch`), so explicit per-field keys always win regardless of field order in `theme.ron`.
+
+Must still work:
+  - Mixed `Some(x)` / bare `x` loading, base-less notice, and `use_selection_fg` / `line_break` / `syntax` per-field overrides.
+
+Drops: none
+
+Tests:
+  - `t21c_semantic_roles_populate_mapped_fields_in_both_some_and_bare_forms` (`src/ui/style.rs` `mod tests`): loads a `theme.ron` with `base: "amber"` and all 10 role keys (mixing `Some(...)` and bare `Color`s) -> asserts every mapped `Theme` field equals its role's color.
+  - `t21c_explicit_per_field_key_overrides_semantic_role` (`src/ui/style.rs` `mod tests`): loads a `theme.ron` setting both `primary: "Green"` and `branch_fg: "Cyan"` (with `branch_fg` appearing both before and after `primary` in two cases) -> `command_fg`/`commit_author` take `Green` and `branch_fg` takes `Cyan` in both cases.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn t21c_semantic_roles_populate_mapped_fields_in_both_some_and_bare_forms' src/ui/style.rs && grep -q 'fn t21c_explicit_per_field_key_overrides_semantic_role' src/ui/style.rs
+
+[HALT_INVARIANT]
+Halt immediately after POST_GATE exits 0 and report verification status.
+```
+
+---
+
+### STEP 21D: Document Unified `theme.ron` Syntax, Semantic Roles, and Precedence in `THEMES.md`
+
+* **Recommended Command:** `/goal`
+
+```text
+[STEP_ID]
+STEP 21D: Update `THEMES.md` to document the unified lenient per-field `theme.ron` syntax, the 10 semantic role keys and their mapped fields, override precedence, and that `theme.ron` is never rewritten on disk (`TASK-0140`, `D32`, `D33`, `D37`).
+
+[SCOPE_LOCK]
+ALLOWED_FILES:
+  - THEMES.md
+READ_ONLY_REFS:
+  - THEMES.md:1-136
+  - src/ui/style.rs:30-62 (Theme fields and role mappings)
+FORBIDDEN_SCOPE:
+  - Any file not listed in ALLOWED_FILES. Do not modify Rust source files or add any UI command-bar banner (`D37`).
+
+[PRE_GATE]
+grep -q 'fn t21c_explicit_per_field_key_overrides_semantic_role' src/ui/style.rs
+
+[MUTATION_SPEC]
+Goal: `THEMES.md` accurately describes the Phase 21 `theme.ron` behavior—mixed `Some(x)`/bare `x` per field, no file rewriting on disk, the 10 semantic role keys with their exact `Theme` field mappings, and base -> role -> per-field precedence (`TASK-0140`).
+
+Contract & Behavior:
+  1. `THEMES.md`:
+     - Remove the outdated statements that old full-format theme files are automatically converted/rewritten to patch format and that values must be wrapped in `Some` (`D33`, `BUG-0101`).
+     - Document that `gitui` never writes or modifies `theme.ron` on disk, and that any field (including `base`) may be written with `Some(x)` or bare `x` mixed freely in one file.
+     - Add a `Semantic Roles` section/table listing all 10 role keys (`canvas`, `panel`, `primary`, `bright`, `dim`, `rule`, `alert`, `add`, `delete`, `selection`) and the exact `Theme` fields each drives, plus an example `theme.ron` showing a role override alongside an explicit per-field override.
+     - Document precedence clearly: resolved base (`amber` / `classic`) -> semantic role keys -> explicit per-field keys.
+
+Must still work:
+  - Existing `## Default Theme`, `## Preset Themes`, and `## Syntax Highlighting` sections in `THEMES.md` stay intact.
+
+Drops:
+  - base-less `theme.ron` UI command-bar nag banner (`D37` / `D34` dropped; `TASK-0140` closes without UI banner).
+
+Tests:
+  - Verified via `POST_GATE` doc markers for all 10 role keys, non-rewriting statement, and workspace test suite.
+
+[POST_GATE]
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'Semantic Roles' THEMES.md && grep -q 'never writes or modifies' THEMES.md && grep -q '`selection`' THEMES.md
 
 [HALT_INVARIANT]
 Halt immediately after POST_GATE exits 0 and report verification status.
