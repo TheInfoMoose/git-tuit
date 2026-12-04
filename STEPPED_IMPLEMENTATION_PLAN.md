@@ -8222,6 +8222,7 @@ Halt immediately after POST_GATE exits 0 and report verification status.
 ## Phase 21: Syntax Highlighter Fixes & Unified Role-Based Theme Customizability
 
 ### STEP 21A: Apply `theme.foreground`, Layer Nested Spans, Use `O(M log M)` Sweep, and Strengthen `SyntaxText` Tests
+* **Restaged:** 1
 
 * **Recommended Command:** `/boost`
 
@@ -8259,7 +8260,7 @@ Drops: none
 
 Tests:
   - `t21a_non_default_theme_and_base_foreground_apply` (`src/ui/syntax_text.rs` `mod tests`): highlights a Rust snippet with `"dracula"` vs `"one-dark"` and a plain-text file (`"notes.unknownext"`) with `"one-dark"` -> `"dracula"` produces distinct foreground RGB colors from `"one-dark"`, and plain-text / uncaptured spans have `fg.is_some()` matching `theme.foreground`.
-  - `t21a_nested_spans_layer_outer_fg_and_inner_modifiers_in_linearithmic_time` (`src/ui/syntax_text.rs` `mod tests`): (a) highlights Markdown containing a heading with nested emphasis (`"# *Hello* world\n"`) -> the emphasized span retains both a foreground color and `Modifier::ITALIC` (plus heading style); (b) calls `build_syntax_line` directly with 10,000 overlapping/adjacent `ResolvedSpan`s on one line -> completes cleanly with merged/ordered spans and no quadratic stall.
+  - `t21a_nested_spans_layer_outer_fg_and_inner_modifiers_in_linearithmic_time` (`src/ui/syntax_text.rs` `mod tests`): (a) resolves nested `ArboriumSpan` captures (`"text.title"` outer + `"text.emphasis"` inner) through `resolve_spans` and `build_syntax_line` using `resolve_theme(DEFAULT_SYNTAX_THEME)` and its `theme.foreground` base style (since `arborium-markdown 2.18.2` only parses block-level Markdown with no inline emphasis capture/injection) -> uncaptured text inherits `theme.foreground`, the outer heading segment carries `text.title`'s fg and `Modifier::BOLD`, and the nested emphasized segment retains `text.title`'s fg together with both `Modifier::BOLD` and `Modifier::ITALIC`; (b) calls `build_syntax_line` directly with 10,000 overlapping/adjacent `ResolvedSpan`s on one line -> completes cleanly with merged/ordered spans and no quadratic stall.
 
 [POST_GATE]
 cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --locked && grep -q 'fn t21a_non_default_theme_and_base_foreground_apply' src/ui/syntax_text.rs && grep -q 'fn t21a_nested_spans_layer_outer_fg_and_inner_modifiers_in_linearithmic_time' src/ui/syntax_text.rs
@@ -8271,6 +8272,7 @@ Halt immediately after POST_GATE exits 0 and report verification status.
 ---
 
 ### STEP 21B: Unified Lenient Per-Field `theme.ron` Loader and Drop `save_patch` Rewriting
+* **Restaged:** 1
 
 * **Recommended Command:** `/goal`
 
@@ -8319,6 +8321,7 @@ Halt immediately after POST_GATE exits 0 and report verification status.
 ---
 
 ### STEP 21C: Add Semantic Role Keys and Override Precedence to `theme.ron` Loader
+* **Restaged:** 1
 
 * **Recommended Command:** `/goal`
 

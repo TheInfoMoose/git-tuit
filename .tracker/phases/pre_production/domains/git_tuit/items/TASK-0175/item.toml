@@ -4,11 +4,11 @@ schema_version = 2
 id = "TASK-0175"
 type = "task"
 title = "Apply theme.foreground, Layer Nested Spans, Use O(M log M) Sweep, and Strengthen SyntaxText Tests (Phase 20 F1, F2, F4)"
-status = "pending"
+status = "open"
 severity = "medium"
 scope_ref = "git_tuit"
 created_at = "2026-12-04T11:54:02Z"
-updated_at = "2026-12-04T12:25:23Z"
+updated_at = "2026-12-04T12:42:39Z"
 source_ref = "STEP 21A"
 
 [effort]

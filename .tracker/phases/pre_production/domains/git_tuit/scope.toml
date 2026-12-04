@@ -1616,21 +1616,21 @@ created_at = "2026-12-03T14:02:32Z"
 [[items.tasks]]
 id = "TASK-0175"
 title = "Apply theme.foreground, Layer Nested Spans, Use O(M log M) Sweep, and Strengthen SyntaxText Tests (Phase 20 F1, F2, F4)"
-status = "pending"
+status = "open"
 severity = "medium"
 created_at = "2026-12-04T11:54:02Z"
 
 [[items.tasks]]
 id = "TASK-0176"
 title = "Unified Lenient Per-Field theme.ron Loader and Drop save_patch Rewriting (BUG-0101, D33)"
-status = "pending"
+status = "open"
 severity = "medium"
 created_at = "2026-12-04T11:54:03Z"
 
 [[items.tasks]]
 id = "TASK-0177"
 title = "Add Semantic Role Keys and Override Precedence to theme.ron Loader (D32, D47)"
-status = "pending"
+status = "open"
 severity = "medium"
 created_at = "2026-12-04T11:54:03Z"
 
