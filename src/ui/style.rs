@@ -1,15 +1,8 @@
 use crate::ui::syntax_text::DEFAULT_SYNTAX_THEME;
-use anyhow::Result;
 use asyncgit::{DiffLineType, StatusItemType};
 use ratatui::style::{Color, Modifier, Style};
-use ron::ser::{to_string_pretty, PrettyConfig};
 use serde::{Deserialize, Deserializer, Serialize};
-use std::{
-	fs::{self, File},
-	io::{ErrorKind, Write},
-	path::Path,
-	rc::Rc,
-};
+use std::{fs, io::ErrorKind, path::Path, rc::Rc};
 use struct_patch::Patch;
 
 pub type SharedTheme = Rc<Theme>;
@@ -61,274 +54,192 @@ pub struct Theme {
 	syntax: String,
 }
 
-#[derive(Deserialize)]
-struct ThemePatchFile {
-	#[serde(
-		default,
-		deserialize_with = "deserialize_optional_string"
-	)]
-	base: Option<String>,
-	#[serde(default)]
-	selected_tab: Option<Color>,
-	#[serde(default)]
-	command_fg: Option<Color>,
-	#[serde(default)]
-	selection_bg: Option<Color>,
-	#[serde(default)]
-	selection_fg: Option<Color>,
-	#[serde(default)]
-	use_selection_fg: Option<bool>,
-	#[serde(default)]
-	cmdbar_bg: Option<Color>,
-	#[serde(default)]
-	disabled_fg: Option<Color>,
-	#[serde(default)]
-	diff_line_add: Option<Color>,
-	#[serde(default)]
-	diff_line_delete: Option<Color>,
-	#[serde(default)]
-	diff_file_added: Option<Color>,
-	#[serde(default)]
-	diff_file_removed: Option<Color>,
-	#[serde(default)]
-	diff_file_moved: Option<Color>,
-	#[serde(default)]
-	diff_file_modified: Option<Color>,
-	#[serde(default)]
-	commit_hash: Option<Color>,
-	#[serde(default)]
-	commit_time: Option<Color>,
-	#[serde(default)]
-	commit_author: Option<Color>,
-	#[serde(default)]
-	danger_fg: Option<Color>,
-	#[serde(default)]
-	push_gauge_bg: Option<Color>,
-	#[serde(default)]
-	push_gauge_fg: Option<Color>,
-	#[serde(default)]
-	tag_fg: Option<Color>,
-	#[serde(default)]
-	branch_fg: Option<Color>,
-	#[serde(default)]
-	line_break: Option<String>,
-	#[serde(default)]
-	block_title_focused: Option<Color>,
-	#[serde(default)]
-	border_focused_fg: Option<Color>,
-	#[serde(default)]
-	scroll_track_fg: Option<Color>,
-	#[serde(default)]
-	scroll_thumb_fg: Option<Color>,
-	#[serde(default)]
-	panel_bg: Option<Color>,
-	#[serde(default)]
-	attention_fg: Option<Color>,
-	#[serde(default)]
-	canvas_bg: Option<Color>,
-	#[serde(default)]
-	rule_fg: Option<Color>,
-	#[serde(default)]
-	syntax: Option<String>,
-}
-
-impl ThemePatchFile {
-	fn into_parts(self) -> (Option<String>, ThemePatch) {
-		(
-			self.base,
-			ThemePatch {
-				selected_tab: self.selected_tab,
-				command_fg: self.command_fg,
-				selection_bg: self.selection_bg,
-				selection_fg: self.selection_fg,
-				use_selection_fg: self.use_selection_fg,
-				cmdbar_bg: self.cmdbar_bg,
-				disabled_fg: self.disabled_fg,
-				diff_line_add: self.diff_line_add,
-				diff_line_delete: self.diff_line_delete,
-				diff_file_added: self.diff_file_added,
-				diff_file_removed: self.diff_file_removed,
-				diff_file_moved: self.diff_file_moved,
-				diff_file_modified: self.diff_file_modified,
-				commit_hash: self.commit_hash,
-				commit_time: self.commit_time,
-				commit_author: self.commit_author,
-				danger_fg: self.danger_fg,
-				push_gauge_bg: self.push_gauge_bg,
-				push_gauge_fg: self.push_gauge_fg,
-				tag_fg: self.tag_fg,
-				branch_fg: self.branch_fg,
-				line_break: self.line_break,
-				block_title_focused: self.block_title_focused,
-				border_focused_fg: self.border_focused_fg,
-				scroll_track_fg: self.scroll_track_fg,
-				scroll_thumb_fg: self.scroll_thumb_fg,
-				panel_bg: self.panel_bg,
-				attention_fg: self.attention_fg,
-				canvas_bg: self.canvas_bg,
-				rule_fg: self.rule_fg,
-				syntax: self.syntax,
-			},
-		)
-	}
-}
-
-fn deserialize_optional_string<'de, D>(
-	deserializer: D,
-) -> std::result::Result<Option<String>, D::Error>
-where
-	D: Deserializer<'de>,
-{
-	struct OptionalStringVisitor;
-
-	impl<'de> serde::de::Visitor<'de> for OptionalStringVisitor {
-		type Value = Option<String>;
-
-		fn expecting(
-			&self,
-			formatter: &mut std::fmt::Formatter<'_>,
-		) -> std::fmt::Result {
-			formatter.write_str("a string, Some(string), or None")
-		}
-
-		fn visit_none<E>(self) -> std::result::Result<Self::Value, E>
-		where
-			E: serde::de::Error,
-		{
-			Ok(None)
-		}
-
-		fn visit_some<D>(
-			self,
-			deserializer: D,
-		) -> std::result::Result<Self::Value, D::Error>
-		where
-			D: Deserializer<'de>,
-		{
-			String::deserialize(deserializer).map(Some)
-		}
-
-		fn visit_str<E>(
-			self,
-			v: &str,
-		) -> std::result::Result<Self::Value, E>
-		where
-			E: serde::de::Error,
-		{
-			Ok(Some(v.to_owned()))
-		}
-
-		fn visit_string<E>(
-			self,
-			v: String,
-		) -> std::result::Result<Self::Value, E>
-		where
-			E: serde::de::Error,
-		{
-			Ok(Some(v))
-		}
-	}
-
-	deserializer.deserialize_any(OptionalStringVisitor)
-}
-
-#[derive(Default)]
-enum OldBaseField {
-	#[default]
-	Absent,
-	Present(Option<String>),
-}
-
-fn deserialize_old_base<'de, D>(
-	deserializer: D,
-) -> std::result::Result<OldBaseField, D::Error>
-where
-	D: Deserializer<'de>,
-{
-	deserialize_optional_string(deserializer)
-		.map(OldBaseField::Present)
-}
-
-fn deserialize_some<'de, D, T>(
+fn deserialize_lenient_option<'de, D, T>(
 	deserializer: D,
 ) -> std::result::Result<Option<T>, D::Error>
 where
 	D: Deserializer<'de>,
 	T: Deserialize<'de>,
 {
-	T::deserialize(deserializer).map(Some)
+	#[derive(Deserialize)]
+	#[serde(untagged)]
+	enum LenientOption<T> {
+		Option(Option<T>),
+		Bare(T),
+	}
+
+	match LenientOption::<T>::deserialize(deserializer)? {
+		LenientOption::Option(val) => Ok(val),
+		LenientOption::Bare(val) => Ok(Some(val)),
+	}
 }
 
 #[derive(Deserialize)]
-struct OldThemeFile {
-	#[serde(default, deserialize_with = "deserialize_old_base")]
-	base: OldBaseField,
-	#[serde(default, deserialize_with = "deserialize_some")]
+struct ThemePatchFile {
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	base: Option<String>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	selected_tab: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	command_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	selection_bg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	selection_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	use_selection_fg: Option<bool>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	cmdbar_bg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	disabled_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	diff_line_add: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	diff_line_delete: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	diff_file_added: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	diff_file_removed: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	diff_file_moved: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	diff_file_modified: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	commit_hash: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	commit_time: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	commit_author: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	danger_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	push_gauge_bg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	push_gauge_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	tag_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	branch_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	line_break: Option<String>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	block_title_focused: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	border_focused_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	scroll_track_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	scroll_thumb_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	panel_bg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	attention_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	canvas_bg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	rule_fg: Option<Color>,
-	#[serde(default, deserialize_with = "deserialize_some")]
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	syntax: Option<String>,
 }
 
-impl OldThemeFile {
-	fn into_parts(self) -> (OldBaseField, ThemePatch) {
+impl ThemePatchFile {
+	fn into_parts(self) -> (Option<String>, ThemePatch) {
 		(
 			self.base,
 			ThemePatch {
@@ -677,23 +588,6 @@ impl Theme {
 		theme
 	}
 
-	// This is supposed to be called when converting an old full-format theme.
-	fn save_patch(&self, theme_path: &Path) -> Result<()> {
-		let mut file = File::create(theme_path)?;
-		let mut patch =
-			self.clone().into_patch_by_diff(Self::classic());
-		if self.scroll_thumb_fg != self.selection_bg {
-			patch.scroll_thumb_fg = Some(self.scroll_thumb_fg);
-		}
-		patch.rule_fg = (self.rule_fg != self.disabled_fg)
-			.then_some(self.rule_fg);
-		let data = to_string_pretty(&patch, PrettyConfig::default())?;
-
-		file.write_all(data.as_bytes())?;
-
-		Ok(())
-	}
-
 	pub fn get_syntax(&self) -> String {
 		self.syntax.clone()
 	}
@@ -765,50 +659,9 @@ impl Theme {
 					theme_path,
 				)
 			}
-			Err(patch_err) => {
-				ron::de::from_str::<OldThemeFile>(&content)
-					.map_or_else(
-						|_| {
-							log::error!(
-								"theme error [{theme_path:?}]: {patch_err}"
-							);
-							(Self::classic(), None)
-						},
-						|old_theme| {
-							let (base, patch) =
-								old_theme.into_parts();
-							match base {
-								OldBaseField::Present(base) => {
-									Self::resolve_patch(
-										base.as_deref(),
-										patch,
-										theme_path,
-									)
-								}
-								OldBaseField::Absent => {
-									let theme =
-										Self::apply_classic_patch(
-											patch,
-										);
-
-									if theme
-										.save_patch(theme_path)
-										.is_ok()
-									{
-										log::info!(
-											"Converted old theme to new format. ({theme_path:?})"
-										);
-									} else {
-										log::warn!(
-											"Failed to save theme in new format. ({theme_path:?})"
-										);
-									}
-
-									(theme, None)
-								}
-							}
-						},
-					)
+			Err(err) => {
+				log::error!("theme error [{theme_path:?}]: {err}");
+				(Self::classic(), None)
 			}
 		}
 	}
@@ -872,6 +725,7 @@ impl Default for Theme {
 mod tests {
 	use super::*;
 	use pretty_assertions::assert_eq;
+	use std::io::Write;
 	use tempfile::NamedTempFile;
 
 	#[test]
@@ -1481,8 +1335,8 @@ mod tests {
 		let first = Theme::init_for(&path, Some("truecolor"));
 		assert_theme_eq(&first, &expected);
 
-		let rewritten = fs::read_to_string(&path).unwrap();
-		assert_ne!(rewritten, original);
+		let after = fs::read_to_string(&path).unwrap();
+		assert_eq!(after, original);
 
 		let second = Theme::init_for(&path, None);
 		assert_theme_eq(&second, &expected);
@@ -1522,6 +1376,7 @@ mod tests {
 			"()\n",
 			"(base: None)\n",
 			"(base: None, tag_fg: \"Red\")\n",
+			"(selection_bg: \"Black\")\n",
 		];
 
 		for text in notice_cases {
@@ -1553,7 +1408,6 @@ mod tests {
 			"(base: \"amber\", selection_bg: \"Black\")\n",
 			"not ron\n",
 			"(base: 5)\n",
-			"(selection_bg: \"Black\")\n",
 		];
 
 		for text in no_notice_cases {
@@ -1737,5 +1591,66 @@ mod tests {
 		assert_eq!(parsed.rule_fg, Some(Color::Green));
 		let second = Theme::init_for(old_explicit.path(), None);
 		assert_theme_eq(&second, &expected_explicit);
+	}
+
+	#[test]
+	fn t21b_mixed_some_and_bare_fields_load_without_rewriting_file() {
+		let original = concat!(
+			"(\n",
+			"\tbase: \"amber\",\n",
+			"\tselected_tab: \"Red\",\n",
+			"\tcommand_fg: Some(\"Blue\"),\n",
+			"\tuse_selection_fg: false,\n",
+			"\tline_break: Some(\"~\"),\n",
+			")\n",
+		);
+		let mut file = NamedTempFile::new().unwrap();
+		file.write_all(original.as_bytes()).unwrap();
+		let path = file.path();
+
+		let expected = Theme {
+			selected_tab: Color::Red,
+			command_fg: Color::Blue,
+			use_selection_fg: false,
+			line_break: "~".to_string(),
+			..Theme::default()
+		};
+
+		for colorterm in [Some("truecolor"), None] {
+			let theme = Theme::init_for(path, colorterm);
+			assert_theme_eq(&theme, &expected);
+			assert_eq!(fs::read(path).unwrap(), original.as_bytes());
+		}
+	}
+
+	#[test]
+	fn t21b_legacy_baseless_file_loads_classic_with_notice_and_never_rewrites(
+	) {
+		let original =
+			"(selection_bg: \"Black\", line_break: \"~\", use_selection_fg: false)\n";
+		let mut file = NamedTempFile::new().unwrap();
+		file.write_all(original.as_bytes()).unwrap();
+		let path = file.path();
+
+		let expected = Theme {
+			selection_bg: Color::Black,
+			scroll_thumb_fg: Color::Black,
+			line_break: "~".to_string(),
+			use_selection_fg: false,
+			..Theme::classic()
+		};
+
+		for colorterm in [Some("truecolor"), None] {
+			let (theme, notice) =
+				Theme::load_with_notice(path, colorterm);
+			assert_theme_eq(&theme, &expected);
+			let notice =
+				notice.expect("expected notice for base-less file");
+			assert!(
+				notice.contains("base: Some(\"amber\")"),
+				"unexpected notice: {notice}"
+			);
+			assert_eq!(fs::read(path).unwrap(), original.as_bytes());
+		}
 	}
 }
