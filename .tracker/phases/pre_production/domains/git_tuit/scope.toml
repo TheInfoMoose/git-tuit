@@ -657,7 +657,7 @@ created_at = "2026-11-24T20:07:14Z"
 [[items.bugs]]
 id = "BUG-0101"
 title = "Say a theme file must not mix Some and bare colors"
-status = "pending"
+status = "closed"
 severity = "low"
 created_at = "2026-11-24T20:07:14Z"
 
@@ -1455,7 +1455,7 @@ created_at = "2026-11-24T18:46:12Z"
 [[items.tasks]]
 id = "TASK-0140"
 title = "Make the base-less theme hint testable and visible"
-status = "pending"
+status = "closed"
 severity = "low"
 created_at = "2026-11-24T18:58:54Z"
 
@@ -1644,6 +1644,6 @@ created_at = "2026-12-04T11:54:03Z"
 [[items.tasks]]
 id = "TASK-0179"
 title = "Amend STEP 21A nested-span test for arborium-markdown 2.18.2"
-status = "pending"
+status = "closed"
 severity = "high"
 created_at = "2026-12-04T12:23:13Z"

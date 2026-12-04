@@ -61,6 +61,11 @@ pushed = true
 external_id = "FEAT-0005"
 
 [[external_tasks]]
+external_id = "STEPS-git_tuit"
+title = "Completed 104 implementation steps"
+status = "complete"
+
+[[external_tasks]]
 external_id = "FEAT-0002"
 title = "Ship amber-on-black CRT default theme"
 status = "pending"
@@ -463,7 +468,7 @@ status = "pending"
 [[external_tasks]]
 external_id = "BUG-0101"
 title = "Say a theme file must not mix Some and bare colors"
-status = "pending"
+status = "complete"
 
 [[external_tasks]]
 external_id = "BUG-0103"
@@ -526,21 +531,6 @@ title = "Test the discard warning through confirm_discard"
 status = "pending"
 
 [[external_tasks]]
-external_id = "TASK-0140"
-title = "Make the base-less theme hint testable and visible"
-status = "pending"
-
-[[external_tasks]]
-external_id = "TASK-0167"
-title = "Replace syntect and two-face With a bincode-Free Syntax Highlighter (RUSTSEC-2025-0141)"
-status = "pending"
-
-[[external_tasks]]
-external_id = "TASK-0168"
-title = "Empty deny.toml Advisory Ignores and Verify Linux/MSRV Supply-Chain Gates"
-status = "pending"
-
-[[external_tasks]]
 external_id = "TASK-0169"
 title = "Migrate src/components/utils/emoji.rs from once_cell::sync::Lazy to std::sync::LazyLock"
 status = "pending"
@@ -548,4 +538,9 @@ status = "pending"
 [[external_tasks]]
 external_id = "TASK-0170"
 title = "Update stale MSRV 1.88 references in README.md and tombi.toml to 1.95"
+status = "pending"
+
+[[external_tasks]]
+external_id = "TASK-0180"
+title = "Add unit tests for classic-base semantic role fallbacks in apply_classic_patch"
 status = "pending"

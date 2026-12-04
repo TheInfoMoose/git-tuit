@@ -20,5 +20,5 @@ type = "rust_crate"
 path = "domains/git_tuit"
 
 [summary]
-total_items = 3
+total_items = 6
 completed_items = 0

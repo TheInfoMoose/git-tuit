@@ -41,7 +41,7 @@ external_id = "FEAT-0001"
 
 [[external_tasks]]
 external_id = "STEPS-asyncgit"
-title = "Completed 22 implementation steps"
+title = "Completed 23 implementation steps"
 status = "complete"
 
 [[external_tasks]]
