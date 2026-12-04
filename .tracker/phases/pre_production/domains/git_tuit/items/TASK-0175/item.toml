@@ -4,17 +4,22 @@ schema_version = 2
 id = "TASK-0175"
 type = "task"
 title = "Apply theme.foreground, Layer Nested Spans, Use O(M log M) Sweep, and Strengthen SyntaxText Tests (Phase 20 F1, F2, F4)"
-status = "open"
+status = "closed"
 severity = "medium"
 scope_ref = "git_tuit"
 created_at = "2026-12-04T11:54:02Z"
-updated_at = "2026-12-04T12:42:39Z"
+updated_at = "2026-12-04T12:49:12Z"
 source_ref = "STEP 21A"
 
 [effort]
-logged_time_minutes = 0
+logged_time_minutes = 30
 iteration_count = 1
+last_timer_session = "TASK-0175@2026-12-04T12:18:26Z"
 
 [history]
 recurrence_count = 0
-previous_fixes = []
+
+[[history.previous_fixes]]
+date = "2026-12-04"
+commit = "79cec1cb"
+summary = "STEP 21A: Apply `theme.foreground`, Layer Nested Spans, Use `O(M log M)` Sweep, and Strengthen `SyntaxText` Tests (phased check PASS)"
