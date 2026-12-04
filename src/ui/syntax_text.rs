@@ -14,6 +14,7 @@ use ratatui::{
 use scopetime::scope_time;
 use std::{
 	cmp::Reverse,
+	collections::BTreeSet,
 	ops::Range,
 	path::{Path, PathBuf},
 	sync::{Arc, LazyLock, Mutex},
@@ -153,6 +154,12 @@ fn line_byte_ranges(text: &str) -> Vec<Range<usize>> {
 	ranges
 }
 
+fn theme_base_style(theme: &ArboriumTheme) -> Style {
+	theme.foreground.map_or_else(Style::default, |fg| {
+		Style::default().fg(Color::Rgb(fg.r, fg.g, fg.b))
+	})
+}
+
 fn arborium_style_to_tui(style: &ArboriumStyle) -> Style {
 	let mut res = Style::default();
 
@@ -220,9 +227,75 @@ fn resolve_spans(
 	resolved
 }
 
+fn add_modifiers(counts: &mut [usize; 16], mods: Modifier) {
+	let bits = mods.bits();
+	if bits == 0 {
+		return;
+	}
+	for (bit, count) in counts.iter_mut().enumerate() {
+		if (bits & (1u16 << bit)) != 0 {
+			*count += 1;
+		}
+	}
+}
+
+fn remove_modifiers(counts: &mut [usize; 16], mods: Modifier) {
+	let bits = mods.bits();
+	if bits == 0 {
+		return;
+	}
+	for (bit, count) in counts.iter_mut().enumerate() {
+		if (bits & (1u16 << bit)) != 0 {
+			*count = count.saturating_sub(1);
+		}
+	}
+}
+
+fn active_modifiers(counts: &[usize; 16]) -> Modifier {
+	let mut bits = 0u16;
+	for (bit, &count) in counts.iter().enumerate() {
+		if count > 0 {
+			bits |= 1u16 << bit;
+		}
+	}
+	Modifier::from_bits_truncate(bits)
+}
+
+fn current_segment_style(
+	base_style: Style,
+	active: &[&ResolvedSpan],
+	fg_active: &BTreeSet<(Reverse<usize>, u32, usize)>,
+	mod_counts: &[usize; 16],
+) -> Style {
+	let mut overlay =
+		Style::default().add_modifier(active_modifiers(mod_counts));
+	if let Some(&(_, _, idx)) = fg_active.last() {
+		if let Some(fg) = active[idx].style.fg {
+			overlay = overlay.fg(fg);
+		}
+	}
+	base_style.patch(overlay)
+}
+
+fn push_coalesced_segment(
+	items: &mut Vec<(Style, Range<usize>)>,
+	style: Style,
+	seg_start: usize,
+	seg_end: usize,
+) {
+	if let Some((last_style, last_range)) = items.last_mut() {
+		if *last_style == style && last_range.end == seg_start {
+			last_range.end = seg_end;
+			return;
+		}
+	}
+	items.push((style, seg_start..seg_end));
+}
+
 fn build_syntax_line(
 	line_range: Range<usize>,
 	active: &[&ResolvedSpan],
+	base_style: Style,
 ) -> SyntaxLine {
 	let line_start = line_range.start;
 	let line_end = line_range.end;
@@ -233,52 +306,87 @@ fn build_syntax_line(
 
 	if active.is_empty() {
 		return SyntaxLine {
-			items: vec![(Style::default(), line_range)],
+			items: vec![(base_style, line_range)],
 		};
 	}
 
-	let mut boundaries = Vec::with_capacity(active.len() * 2 + 2);
-	boundaries.push(line_start);
-	boundaries.push(line_end);
+	let mut events: Vec<(usize, bool, usize)> =
+		Vec::with_capacity(active.len() * 2);
 
-	for span in active {
+	for (idx, span) in active.iter().enumerate() {
 		let s = span.start.max(line_start);
 		let e = span.end.min(line_end);
 		if s < e {
-			boundaries.push(s);
-			boundaries.push(e);
+			events.push((s, true, idx));
+			events.push((e, false, idx));
 		}
 	}
 
-	boundaries.sort_unstable();
-	boundaries.dedup();
+	if events.is_empty() {
+		return SyntaxLine {
+			items: vec![(base_style, line_range)],
+		};
+	}
 
-	let mut items: Vec<(Style, Range<usize>)> =
-		Vec::with_capacity(boundaries.len());
+	events.sort_unstable();
 
-	for window in boundaries.windows(2) {
-		let seg_start = window[0];
-		let seg_end = window[1];
-		if seg_start >= seg_end {
-			continue;
+	let mut fg_active: BTreeSet<(Reverse<usize>, u32, usize)> =
+		BTreeSet::new();
+	let mut mod_counts = [0usize; 16];
+	let mut items: Vec<(Style, Range<usize>)> = Vec::new();
+	let mut cursor = line_start;
+	let mut event_idx = 0;
+
+	while event_idx < events.len() {
+		let pos = events[event_idx].0;
+		if pos > cursor {
+			let style = current_segment_style(
+				base_style,
+				active,
+				&fg_active,
+				&mod_counts,
+			);
+			push_coalesced_segment(&mut items, style, cursor, pos);
+			cursor = pos;
 		}
 
-		let style = active
-			.iter()
-			.filter(|s| s.start <= seg_start && s.end >= seg_end)
-			.max_by_key(|s| {
-				(Reverse(s.end - s.start), s.pattern_index)
-			})
-			.map_or_else(Style::default, |s| s.style);
-
-		if let Some((last_style, last_range)) = items.last_mut() {
-			if *last_style == style && last_range.end == seg_start {
-				last_range.end = seg_end;
-				continue;
+		while let Some(&(ev_pos, is_start, idx)) =
+			events.get(event_idx)
+		{
+			if ev_pos != pos {
+				break;
 			}
+			let span = active[idx];
+			let key = (
+				Reverse(span.end.saturating_sub(span.start)),
+				span.pattern_index,
+				idx,
+			);
+			if is_start {
+				if span.style.fg.is_some() {
+					fg_active.insert(key);
+				}
+				add_modifiers(
+					&mut mod_counts,
+					span.style.add_modifier,
+				);
+			} else {
+				if span.style.fg.is_some() {
+					fg_active.remove(&key);
+				}
+				remove_modifiers(
+					&mut mod_counts,
+					span.style.add_modifier,
+				);
+			}
+			event_idx += 1;
 		}
+	}
 
-		items.push((style, seg_start..seg_end));
+	if cursor < line_end {
+		push_coalesced_segment(
+			&mut items, base_style, cursor, line_end,
+		);
 	}
 
 	SyntaxLine { items }
@@ -324,6 +432,7 @@ impl SyntaxText {
 		scope_time!("syntax_highlighting");
 
 		let theme = resolve_theme(syntax);
+		let base_style = theme_base_style(theme);
 		let resolved_spans = if text.is_empty() {
 			Vec::new()
 		} else if let Some(lang) = detect_language_for_path(file_path)
@@ -381,7 +490,9 @@ impl SyntaxText {
 				span_cursor += 1;
 			}
 
-			syntax_lines.push(build_syntax_line(line_range, &active));
+			syntax_lines.push(build_syntax_line(
+				line_range, &active, base_style,
+			));
 
 			if buffer.update(number) {
 				params.set_progress(buffer.send_progress())?;
@@ -640,5 +751,206 @@ mod tests {
 				.any(|s| s.style.fg.is_some()),
 			"expected fallback to default theme to still highlight Rust code"
 		);
+	}
+
+	#[test]
+	fn t21a_non_default_theme_and_base_foreground_apply() {
+		let rust_src = "fn main() {\n    let x = 42;\n}\n";
+		let dracula_text =
+			run_syntax_job(rust_src, Path::new("main.rs"), "dracula");
+		let one_dark_text = run_syntax_job(
+			rust_src,
+			Path::new("main.rs"),
+			"one-dark",
+		);
+
+		let dracula_rendered: Text<'_> = (&dracula_text).into();
+		let one_dark_rendered: Text<'_> = (&one_dark_text).into();
+
+		let dracula_fgs: Vec<Option<Color>> = dracula_rendered
+			.lines
+			.iter()
+			.flat_map(|l| &l.spans)
+			.map(|s| s.style.fg)
+			.collect();
+		let one_dark_fgs: Vec<Option<Color>> = one_dark_rendered
+			.lines
+			.iter()
+			.flat_map(|l| &l.spans)
+			.map(|s| s.style.fg)
+			.collect();
+
+		assert_ne!(
+			dracula_fgs, one_dark_fgs,
+			"expected 'dracula' and 'one-dark' to produce distinct foreground colors"
+		);
+
+		let one_dark_theme = resolve_theme("one-dark");
+		let expected_base_fg = one_dark_theme
+			.foreground
+			.map(|fg| Color::Rgb(fg.r, fg.g, fg.b));
+		assert!(
+			expected_base_fg.is_some(),
+			"one-dark theme should define a base foreground color"
+		);
+
+		assert!(
+			one_dark_rendered
+				.lines
+				.iter()
+				.flat_map(|l| &l.spans)
+				.all(|s| s.style.fg.is_some()),
+			"expected all spans (including uncaptured segments) to inherit a foreground color"
+		);
+		assert!(
+			one_dark_rendered
+				.lines
+				.iter()
+				.flat_map(|l| &l.spans)
+				.any(|s| s.style.fg == expected_base_fg),
+			"expected uncaptured segments in Rust snippet to use theme.foreground"
+		);
+
+		let plain = run_syntax_job(
+			"plain line 1\nplain line 2",
+			Path::new("notes.unknownext"),
+			"one-dark",
+		);
+		let plain_rendered: Text<'_> = (&plain).into();
+		assert_eq!(plain_rendered.lines.len(), 2);
+		for line in &plain_rendered.lines {
+			assert_eq!(line.spans.len(), 1);
+			for span in &line.spans {
+				assert!(span.style.fg.is_some());
+				assert_eq!(span.style.fg, expected_base_fg);
+			}
+		}
+	}
+
+	fn assert_dense_linearithmic_line(base_style: Style) {
+		let span_count: usize = 10_000;
+		let line_len = span_count * 2;
+		let outer_fg = Color::Rgb(10, 20, 30);
+		let inner_fg = Color::Rgb(200, 100, 50);
+
+		let mut many_spans = Vec::with_capacity(span_count);
+		many_spans.push(ResolvedSpan {
+			start: 0,
+			end: line_len,
+			style: Style::default()
+				.fg(outer_fg)
+				.add_modifier(Modifier::BOLD),
+			pattern_index: 0,
+		});
+		for i in 1..span_count {
+			let start = i * 2;
+			let end = (start + 3).min(line_len);
+			let style = if i % 4 == 0 {
+				Style::default().fg(inner_fg)
+			} else {
+				Style::default().add_modifier(Modifier::ITALIC)
+			};
+			many_spans.push(ResolvedSpan {
+				start,
+				end,
+				style,
+				pattern_index: u32::try_from(i).unwrap_or(u32::MAX),
+			});
+		}
+
+		let many_active: Vec<&ResolvedSpan> =
+			many_spans.iter().collect();
+		let dense_line =
+			build_syntax_line(0..line_len, &many_active, base_style);
+
+		assert_ne!(dense_line.items.len(), 0);
+		assert_eq!(dense_line.items[0].1.start, 0);
+		assert_eq!(
+			dense_line.items.last().map(|(_, r)| r.end),
+			Some(line_len)
+		);
+		for pair in dense_line.items.windows(2) {
+			assert_eq!(pair[0].1.end, pair[1].1.start);
+			assert!(pair[0].1.start < pair[0].1.end);
+			assert_ne!(
+				pair[0].0, pair[1].0,
+				"adjacent segments with identical styles should coalesce"
+			);
+		}
+	}
+
+	#[test]
+	fn t21a_nested_spans_layer_outer_fg_and_inner_modifiers_in_linearithmic_time(
+	) {
+		let theme = resolve_theme(DEFAULT_SYNTAX_THEME);
+		let base_style = theme_base_style(theme);
+		assert!(
+			base_style.fg.is_some(),
+			"default theme should define a base foreground color"
+		);
+
+		let title_idx =
+			slot_to_highlight_index(capture_to_slot("text.title"))
+				.expect("text.title highlight index");
+		let expected_title_fg = theme
+			.style(title_idx)
+			.and_then(|s| s.fg)
+			.map(|fg| Color::Rgb(fg.r, fg.g, fg.b));
+		assert!(
+			expected_title_fg.is_some(),
+			"default theme should define a foreground color for text.title"
+		);
+
+		let text = "  # Heading *em* tail  ";
+		let raw_spans = vec![
+			ArboriumSpan {
+				start: 2,
+				end: 21,
+				capture: "text.title".to_string(),
+				pattern_index: 0,
+			},
+			ArboriumSpan {
+				start: 12,
+				end: 16,
+				capture: "text.emphasis".to_string(),
+				pattern_index: 1,
+			},
+		];
+		let resolved = resolve_spans(text, raw_spans, theme);
+		let active: Vec<&ResolvedSpan> = resolved.iter().collect();
+		let line =
+			build_syntax_line(0..text.len(), &active, base_style);
+
+		assert_eq!(line.items.len(), 5);
+		assert_eq!(line.items[0], (base_style, 0..2));
+		assert_eq!(line.items[4], (base_style, 21..23));
+
+		let (outer_left_style, outer_left_range) = &line.items[1];
+		assert_eq!(*outer_left_range, 2..12);
+		assert_eq!(outer_left_style.fg, expected_title_fg);
+		assert!(outer_left_style
+			.add_modifier
+			.contains(Modifier::BOLD));
+		assert!(!outer_left_style
+			.add_modifier
+			.contains(Modifier::ITALIC));
+
+		let (outer_right_style, outer_right_range) = &line.items[3];
+		assert_eq!(*outer_right_range, 16..21);
+		assert_eq!(outer_right_style.fg, expected_title_fg);
+		assert!(outer_right_style
+			.add_modifier
+			.contains(Modifier::BOLD));
+		assert!(!outer_right_style
+			.add_modifier
+			.contains(Modifier::ITALIC));
+
+		let (inner_style, inner_range) = &line.items[2];
+		assert_eq!(*inner_range, 12..16);
+		assert_eq!(inner_style.fg, expected_title_fg);
+		assert!(inner_style.add_modifier.contains(Modifier::BOLD));
+		assert!(inner_style.add_modifier.contains(Modifier::ITALIC));
+
+		assert_dense_linearithmic_line(base_style);
 	}
 }
