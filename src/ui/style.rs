@@ -85,6 +85,56 @@ struct ThemePatchFile {
 		default,
 		deserialize_with = "deserialize_lenient_option"
 	)]
+	canvas: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	panel: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	primary: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	bright: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	dim: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	rule: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	alert: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	add: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	delete: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
+	selection: Option<Color>,
+	#[serde(
+		default,
+		deserialize_with = "deserialize_lenient_option"
+	)]
 	selected_tab: Option<Color>,
 	#[serde(
 		default,
@@ -238,10 +288,88 @@ struct ThemePatchFile {
 	syntax: Option<String>,
 }
 
+struct ThemeRoles {
+	canvas: Option<Color>,
+	panel: Option<Color>,
+	primary: Option<Color>,
+	bright: Option<Color>,
+	dim: Option<Color>,
+	rule: Option<Color>,
+	alert: Option<Color>,
+	add: Option<Color>,
+	delete: Option<Color>,
+	selection: Option<Color>,
+}
+
+impl ThemeRoles {
+	const fn apply_to(self, theme: &mut Theme) {
+		if let Some(color) = self.canvas {
+			theme.canvas_bg = color;
+		}
+		if let Some(color) = self.panel {
+			theme.panel_bg = color;
+			theme.cmdbar_bg = color;
+		}
+		if let Some(color) = self.primary {
+			theme.command_fg = color;
+			theme.diff_file_modified = color;
+			theme.commit_author = color;
+			theme.branch_fg = color;
+			theme.border_focused_fg = color;
+		}
+		if let Some(color) = self.bright {
+			theme.selected_tab = color;
+			theme.selection_fg = color;
+			theme.diff_file_moved = color;
+			theme.commit_hash = color;
+			theme.push_gauge_fg = color;
+			theme.tag_fg = color;
+			theme.block_title_focused = color;
+			theme.scroll_thumb_fg = color;
+		}
+		if let Some(color) = self.dim {
+			theme.disabled_fg = color;
+			theme.commit_time = color;
+		}
+		if let Some(color) = self.rule {
+			theme.push_gauge_bg = color;
+			theme.scroll_track_fg = color;
+			theme.rule_fg = color;
+		}
+		if let Some(color) = self.alert {
+			theme.danger_fg = color;
+			theme.attention_fg = color;
+		}
+		if let Some(color) = self.add {
+			theme.diff_line_add = color;
+			theme.diff_file_added = color;
+		}
+		if let Some(color) = self.delete {
+			theme.diff_line_delete = color;
+			theme.diff_file_removed = color;
+		}
+		if let Some(color) = self.selection {
+			theme.selection_bg = color;
+		}
+	}
+}
+
 impl ThemePatchFile {
-	fn into_parts(self) -> (Option<String>, ThemePatch) {
+	fn into_parts(self) -> (Option<String>, ThemeRoles, ThemePatch) {
 		(
 			self.base,
+			ThemeRoles {
+				canvas: self.canvas,
+				panel: self.panel,
+				primary: self.primary,
+				bright: self.bright,
+				dim: self.dim,
+				rule: self.rule,
+				alert: self.alert,
+				add: self.add,
+				delete: self.delete,
+				selection: self.selection,
+			},
 			ThemePatch {
 				selected_tab: self.selected_tab,
 				command_fg: self.command_fg,
@@ -574,10 +702,16 @@ impl Theme {
 		Style::default().fg(self.attention_fg)
 	}
 
-	fn apply_classic_patch(patch: ThemePatch) -> Self {
-		let thumb_set = patch.scroll_thumb_fg.is_some();
-		let rule_set = patch.rule_fg.is_some();
+	fn apply_classic_patch(
+		roles: ThemeRoles,
+		patch: ThemePatch,
+	) -> Self {
+		let thumb_set =
+			roles.bright.is_some() || patch.scroll_thumb_fg.is_some();
+		let rule_set =
+			roles.rule.is_some() || patch.rule_fg.is_some();
 		let mut theme = Self::classic();
+		roles.apply_to(&mut theme);
 		theme.apply(patch);
 		if !thumb_set {
 			theme.scroll_thumb_fg = theme.selection_bg;
@@ -602,12 +736,13 @@ impl Theme {
 
 	fn resolve_patch(
 		base: Option<&str>,
+		roles: ThemeRoles,
 		patch: ThemePatch,
 		theme_path: &Path,
 	) -> (Self, Option<String>) {
 		match base {
 			None => (
-				Self::apply_classic_patch(patch),
+				Self::apply_classic_patch(roles, patch),
 				Some(format!(
 					"theme {theme_path:?} has no base; unset fields use the classic colors. Add base: Some(\"amber\") to use the amber theme."
 				)),
@@ -616,15 +751,16 @@ impl Theme {
 				let trimmed = name.trim();
 				if trimmed.eq_ignore_ascii_case("amber") {
 					let mut theme = Self::default();
+					roles.apply_to(&mut theme);
 					theme.apply(patch);
 					(theme, None)
 				} else if trimmed.eq_ignore_ascii_case("classic") {
-					(Self::apply_classic_patch(patch), None)
+					(Self::apply_classic_patch(roles, patch), None)
 				} else {
 					log::warn!(
 						"unknown theme base {name:?} in {theme_path:?}; using classic"
 					);
-					(Self::apply_classic_patch(patch), None)
+					(Self::apply_classic_patch(roles, patch), None)
 				}
 			}
 		}
@@ -652,9 +788,10 @@ impl Theme {
 
 		match ron::de::from_str::<ThemePatchFile>(&content) {
 			Ok(patch_file) => {
-				let (base, patch) = patch_file.into_parts();
+				let (base, roles, patch) = patch_file.into_parts();
 				Self::resolve_patch(
 					base.as_deref(),
+					roles,
 					patch,
 					theme_path,
 				)
@@ -1651,6 +1788,99 @@ mod tests {
 				"unexpected notice: {notice}"
 			);
 			assert_eq!(fs::read(path).unwrap(), original.as_bytes());
+		}
+	}
+
+	#[test]
+	fn t21c_semantic_roles_populate_mapped_fields_in_both_some_and_bare_forms(
+	) {
+		let content = r##"(
+	base: "amber",
+	canvas: "#010203",
+	panel: Some("#040506"),
+	primary: "#070809",
+	bright: Some("#0a0b0c"),
+	dim: "#0d0e0f",
+	rule: Some("#101112"),
+	alert: "#131415",
+	add: Some("#161718"),
+	delete: "#191a1b",
+	selection: Some("#1c1d1e"),
+)
+"##;
+		let mut file = NamedTempFile::new().unwrap();
+		file.write_all(content.as_bytes()).unwrap();
+
+		let canvas = Color::Rgb(1, 2, 3);
+		let panel = Color::Rgb(4, 5, 6);
+		let primary = Color::Rgb(7, 8, 9);
+		let bright = Color::Rgb(10, 11, 12);
+		let dim = Color::Rgb(13, 14, 15);
+		let rule = Color::Rgb(16, 17, 18);
+		let alert = Color::Rgb(19, 20, 21);
+		let add = Color::Rgb(22, 23, 24);
+		let delete = Color::Rgb(25, 26, 27);
+		let selection = Color::Rgb(28, 29, 30);
+
+		let expected = Theme {
+			canvas_bg: canvas,
+			panel_bg: panel,
+			cmdbar_bg: panel,
+			command_fg: primary,
+			diff_file_modified: primary,
+			commit_author: primary,
+			branch_fg: primary,
+			border_focused_fg: primary,
+			selected_tab: bright,
+			selection_fg: bright,
+			diff_file_moved: bright,
+			commit_hash: bright,
+			push_gauge_fg: bright,
+			tag_fg: bright,
+			block_title_focused: bright,
+			scroll_thumb_fg: bright,
+			disabled_fg: dim,
+			commit_time: dim,
+			push_gauge_bg: rule,
+			scroll_track_fg: rule,
+			rule_fg: rule,
+			danger_fg: alert,
+			attention_fg: alert,
+			diff_line_add: add,
+			diff_file_added: add,
+			diff_line_delete: delete,
+			diff_file_removed: delete,
+			selection_bg: selection,
+			..Theme::default()
+		};
+
+		let theme = Theme::init_for(file.path(), Some("truecolor"));
+		assert_theme_eq(&theme, &expected);
+	}
+
+	#[test]
+	fn t21c_explicit_per_field_key_overrides_semantic_role() {
+		let cases = [
+			r#"(base: "amber", primary: "Green", branch_fg: "Cyan")"#,
+			r#"(base: "amber", branch_fg: "Cyan", primary: "Green")"#,
+		];
+
+		let expected = Theme {
+			command_fg: Color::Green,
+			diff_file_modified: Color::Green,
+			commit_author: Color::Green,
+			border_focused_fg: Color::Green,
+			branch_fg: Color::Cyan,
+			..Theme::default()
+		};
+
+		for content in cases {
+			let mut file = NamedTempFile::new().unwrap();
+			writeln!(file, "{content}").unwrap();
+
+			let theme =
+				Theme::init_for(file.path(), Some("truecolor"));
+			assert_theme_eq(&theme, &expected);
 		}
 	}
 }
