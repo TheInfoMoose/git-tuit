@@ -7,7 +7,49 @@ With no `theme.ron`, gitui uses the amber theme on terminals that set `COLORTERM
 
 ## Configuration
 
-To change colors, add a `theme.ron` file with the fields you want to override. Unset fields are filled from the classic gitui colors unless the file sets `base: Some("amber")`. Base names ignore case, and `base: "amber"` also works without `Some`. A file that sets `base` is never rewritten, and it may write every color without `Some`. Old full-format theme files are automatically converted to the patch format on first load, with omitted fields taking their classic values. If `theme.ron` exists but cannot be read or parsed, gitui falls back to the classic theme and leaves the file unchanged.
+To change colors, add a `theme.ron` file with the fields you want to override. `gitui` never writes or modifies `theme.ron` on disk.
+
+Any field—including `base`, semantic role keys, and per-field keys—may be written with `Some(x)` or bare `x`, mixed freely in the same file. Unset fields are filled from the classic gitui colors unless the file sets `base: "amber"` (or `base: Some("amber")`). Base names ignore case; an omitted or unrecognized `base` uses `"classic"`.
+
+Overrides are applied in the following precedence order (later layers win):
+
+1. **Resolved base:** `"amber"` or `"classic"`
+2. **Semantic role keys:** palette-level overrides that set groups of related `Theme` fields
+3. **Explicit per-field keys:** individual `Theme` fields, which override both the base and any semantic role key
+
+If `theme.ron` exists but cannot be read or parsed, `gitui` falls back to the classic theme and leaves the file unchanged.
+
+## Semantic Roles
+
+Instead of overriding every individual `Theme` field, you can set any of the 10 semantic role keys to restyle cohesive groups of UI elements at once. Like all other keys, each role accepts either `Some(Color)` or a bare `Color`.
+
+| Role key | `Theme` fields driven |
+| --- | --- |
+| `canvas` | `canvas_bg` |
+| `panel` | `panel_bg`, `cmdbar_bg` |
+| `primary` | `command_fg`, `diff_file_modified`, `commit_author`, `branch_fg`, `border_focused_fg` |
+| `bright` | `selected_tab`, `selection_fg`, `diff_file_moved`, `commit_hash`, `push_gauge_fg`, `tag_fg`, `block_title_focused`, `scroll_thumb_fg` |
+| `dim` | `disabled_fg`, `commit_time` |
+| `rule` | `push_gauge_bg`, `scroll_track_fg`, `rule_fg` |
+| `alert` | `danger_fg`, `attention_fg` |
+| `add` | `diff_line_add`, `diff_file_added` |
+| `delete` | `diff_line_delete`, `diff_file_removed` |
+| `selection` | `selection_bg` |
+
+Non-color fields (`use_selection_fg`, `line_break`, and `syntax`) are per-field only.
+
+Because precedence runs **resolved base (`amber` / `classic`) -> semantic role keys -> explicit per-field keys**, you can override a role broadly and still customize a single field within it, mixing bare values and `Some(...)` freely:
+
+```ron
+(
+    base: "amber",
+    primary: "#66D9EF",
+    selection: "#1A2B3C",
+    branch_fg: Some("#FFD866"),
+)
+```
+
+In this example, `primary` updates `command_fg`, `diff_file_modified`, `commit_author`, `border_focused_fg`, and `branch_fg`, and then the explicit `branch_fg` key overrides `branch_fg` back to `#FFD866`.
 
 ## Default Theme
 
@@ -78,7 +120,7 @@ To override only a few colors on top of the amber default theme, set `base: Some
 )
 ```
 
-Note that you need to wrap values in `Some` due to the way the overrides work (as of 0.23); `base` also takes a bare string, and a file that sets `base` may write every color without `Some`.
+Note that wrapping values in `Some(...)` is optional: every key (including `base`, semantic role keys, and per-field keys) accepts either `Some(x)` or bare `x`, and both styles may be mixed in the same file.
 
 Notes:
 
