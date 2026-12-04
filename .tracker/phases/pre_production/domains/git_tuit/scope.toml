@@ -1637,7 +1637,7 @@ created_at = "2026-12-04T11:54:03Z"
 [[items.tasks]]
 id = "TASK-0178"
 title = "Document Unified theme.ron Syntax, Semantic Roles, and Precedence in THEMES.md (TASK-0140)"
-status = "open"
+status = "closed"
 severity = "medium"
 created_at = "2026-12-04T11:54:03Z"
 
